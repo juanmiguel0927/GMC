@@ -1,0 +1,4 @@
+# Ignore large reference PDFs and OS/editor clutter
+*.pdf
+.DS_Store
+Thumbs.db

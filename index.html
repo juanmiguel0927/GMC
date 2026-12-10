@@ -1,979 +1,464 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Explorador GMC Interactivo con Mástil</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #0d1117;
-            color: #c9d1d9;
-            display: flex;
-            justify-content: center;
-            padding: 2rem 1rem;
-        }
-        .container {
-            max-width: 1200px; /* Increased width for fretboard */
-            width: 100%;
-            background-color: #161b22;
-            padding: 1.5rem;
-            border-radius: 1rem;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.2), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
-            border: 1px solid #30363d;
-        }
-        .note-display {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 0.5rem;
-            margin: 0.5rem 0;
-        }
-        .note-display.horizontal-scroll {
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            justify-content: center;
-        }
-        .note-circle {
-            background-color: #21262d;
-            border: 2px solid #30363d;
-            border-radius: 50%;
-            width: 2.3rem;
-            height: 2.3rem;
-            display: flex;
-            flex-direction: column;
-            flex-shrink: 0;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.75rem;
-            line-height: 0.8;
-            font-weight: bold;
-            transition: all 0.2s ease-in-out;
-            box-shadow: 2px 4px rgba(0, 0, 0, 0.1);
-            color: #c9d1d9;
-            text-align: center;
-            user-select: none;
-            cursor: pointer;
-        }
-        .note-circle.selectable.selected {
-            background-color: #58a6ff;
-            border-color: #58a6ff;
-            color: #161b22;
-        }
-        .note-circle.root {
-            background-color: #8c2a2a;
-            border-color: #d13030;
-        }
-        .note-circle.compressed {
-            background-color: #2b7473;
-            border-color: #449292;
-        }
-        .note-circle.uncompressed {
-            background-color: #30363d;
-            border-color: #444c56;
-        }
-        /* Group-specific colors - Opción 1: Contraste Energético */
-        .note-circle.group1-note, .note-fixed.group1-fret-note {
-            background-color: #92400e; /* amber-800 */
-            border-color: #fbbf24; /* amber-400 */
-            color: white;
-        }
-        .note-circle.group2-note, .note-fixed.group2-fret-note {
-            background-color: #4338ca; /* indigo-700 */
-            border-color: #818cf8; /* indigo-400 */
-            color: white;
-        }
-        .combination-button {
-            background-color: #21262d;
-            border: 2px solid #30363d;
-            color: #c9d1d9;
-            padding: 0.5rem 1rem;
-            border-radius: 9999px;
-            font-weight: bold;
-            font-size: 0.8rem;
-            transition: all 0.2s ease-in-out;
-            cursor: pointer;
-            user-select: none;
-        }
-        .combination-button:hover:not(.active) {
-            background-color: #30363d;
-            transform: translateY(-2px);
-        }
-        .combination-button.active {
-            background-color: #1a425a;
-            border-color: #58a6ff;
-            transform: scale(1.05);
-        }
-        .pairing-display {
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-            margin-top: 1rem;
-        }
-        @media (min-width: 768px) {
-            .pairing-display {
-                flex-direction: row;
-            }
-        }
-        .pairing-display .note-group {
-            flex: 1;
-            background-color: #0d1117;
-            padding: 1rem;
-            border-radius: 0.75rem;
-            border: 1px solid #30363d;
-        }
-        .triad-inversion-group {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-bottom: 0.75rem;
-            padding-bottom: 0.5rem;
-            border-bottom: 1px solid #30363d;
-        }
-        .inversion-title {
-            font-size: 0.75rem;
-            margin-bottom: 0.2rem;
-            color: #8b949e;
-        }
-        .inversion-notes-row {
-            display: flex;
-            justify-content: center;
-            gap: 0.3rem;
-        }
-        .play-button {
-            background-color: #059669;
-            color: white;
-            padding: 0.5rem 1rem;
-            border-radius: 9999px;
-            font-weight: bold;
-            font-size: 0.8rem;
-            transition: all 0.2s ease-in-out;
-            cursor: pointer;
-            border: none;
-        }
-        .play-button:hover {
-            background-color: #047857;
-        }
-        h2 {
-            font-size: 1.25rem;
-        }
-        .note-circle.active-note {
-            background-color: #facc15; /* yellow-400 for highlight */
-            color: #161b22;
-            border-color: #fde047;
-            box-shadow: 0 0 15px 5px rgba(250, 204, 21, 0.7);
-            transform: scale(1.1);
-        }
-        .note-fixed.active-note {
-            background-color: #facc15; /* yellow-400 */
-            color: #161b22;
-            box-shadow: 0 0 10px 3px rgba(250, 204, 21, 0.6);
-            transform: scale(1.25);
-            position: relative; /* to ensure z-index works */
-            z-index: 10;
-        }
-
-        /* Fretboard Visualizer Styles */
-        .visualizer-container {
-            background-color: #0d1117;
-            padding: 1rem 0;
-            border-radius: 8px;
-            margin-top: 1.5rem;
-            width: 100%;
-            overflow-x: auto;
-            text-align: center; /* Center inline children */
-        }
-        .fretboard-area {
-            display: inline-flex; /* Changed from flex */
-            align-items: center;
-            padding: 0 1rem;
-        }
-        .open-strings {
-            display: flex;
-            flex-direction: column;
-            margin-right: 8px;
-            font-weight: bold;
-            font-size: 0.9rem;
-        }
-        .open-string-name {
-            height: 26px; 
-            display: flex;
-            align-items: center;
-            color: #6b7280;
-            transition: color 0.3s ease;
-        }
-        .open-string-name.in-scale { color: #e5e7eb; }
-        .open-string-name.root { color: #ef4444; font-weight: 900; }
-        .fretboard-wrapper {
-            position: relative;
-            padding: 5px 0;
-            display: inline-block;
-        }
-        .fretboard {
-            background-color: #6b3e24;
-            border-radius: 5px;
-            display: flex;
-            flex-direction: column;
-            border: 1px solid #4a2c1a;
-        }
-        .string {
-            display: flex;
-            align-items: center;
-            height: 25px;
-        }
-        .string:not(:last-child) { border-bottom: 1px solid #4a2c1a; }
-        .fret {
-            width: 55px;
-            height: 100%;
-            border-right: 1px solid #a0a0a0;
-            position: relative;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-        }
-        .fret.nut {
-            border-right: 4px solid #2d1a0e;
-            width: 10px;
-        }
-        .note-fixed {
-            color: #161b22;
-            font-size: 0.8rem;
-            font-weight: bold;
-            transition: all 0.2s ease-in-out;
-            width: 22px;
-            height: 22px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 50%;
-            cursor: pointer;
-        }
-        .note-fixed.in-scale {
-            transform: scale(1.1);
-        }
-        /* New class for a neutral "full scale" color */
-        .note-fixed.full-scale-note {
-            background-color: #1d4ed8; /* blue-700 */
-            border-color: #60a5fa; /* blue-400 */
-            color: white;
-        }
-        .note-fixed.root { 
-            background-color: #ef4444; 
-            border-color: #f87171;
-        }
-        .inlay-container {
-            position: absolute;
-            top: 0;
-            left: 10px;
-            width: calc(100% - 10px);
-            height: 100%;
-            display: flex;
-            pointer-events: none;
-        }
-        .inlay-fret {
-            width: 55px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            position: relative;
-        }
-        .inlay-dot {
-            width: 6px;
-            height: 6px;
-            background-color: #d1c1a9;
-            border-radius: 50%;
-            position: absolute;
-        }
-        .inlay-dot.double {
-            display: flex;
-            flex-direction: column;
-            justify-content: space-around;
-            height: 100%; 
-            background-color: transparent;
-        }
-        .inlay-dot.double::before, .inlay-dot.double::after {
-            content: '';
-            width: 6px;
-            height: 6px;
-            background-color: #d1c1a9;
-            border-radius: 50%;
-        }
-        .fret-numbers { margin-top: 4px; }
-        .fret-numbers-wrapper { display: flex; align-items: center; }
-        .fret-number {
-            width: 55px;
-            font-size: 0.75rem;
-            color: #8b949e;
-            text-align: center;
-        }
-    </style>
+    <title>Explorador GMC Interactivo — Juan Miguel Ríos Redondo</title>
+    <link rel="icon" type="image/jpeg" href="ICO.jpeg">
+    <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
 
-    <div class="container">
-        <h1 class="font-extrabold text-center mb-4 text-4xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-sky-500 tracking-tight">Explorador GMC Interactivo</h1>
-        <p class="text-center text-sm text-gray-400 mb-2">Diseñado por: Juan Miguel Ríos Redondo</p>
-        <p class="text-center text-sm text-gray-400 mb-4">
-            Explora de forma interactiva el concepto de "Generic Modality Compression" (GMC) del libro *Creative Chordal Harmony for Guitar*.
-        </p>
-
-        <div id="toolControls" class="flex flex-col sm:flex-row justify-center items-center gap-4 mb-4 text-sm">
-            <label for="modeSelect" class="font-semibold">Modo:</label>
-            <select id="modeSelect" class="bg-gray-700 text-white text-sm p-1 rounded-lg border border-gray-600">
-                <option value="major">Escala Mayor</option>
-                <option value="custom">Escala Personalizada</option>
-            </select>
-            <label for="triadVoicingSelect" class="font-semibold">Triada:</label>
-            <select id="triadVoicingSelect" class="bg-gray-700 text-white text-sm p-1 rounded-lg border border-gray-600">
-                <option value="closed">Cerrada</option>
-                <option value="open">Abierta</option>
-            </select>
-        </div>
-
-        <div id="majorMode" class="text-center mb-4">
-            <h2 class="font-semibold mb-1">Paso 1: Selecciona la Tonalidad</h2>
-            <div class="flex flex-col sm:flex-row justify-center items-center gap-4 mb-4">
-                <select id="scaleSelect" class="bg-gray-700 text-white text-sm p-1 rounded-lg border border-gray-600">
-                    <option value="C">Do Mayor</option><option value="C#">Do# Mayor</option><option value="D">Re Mayor</option>
-                    <option value="D#">Re# Mayor</option><option value="E">Mi Mayor</option><option value="F">Fa Mayor</option>
-                    <option value="F#">Fa# Mayor</option><option value="G">Sol Mayor</option><option value="G#">Sol# Mayor</option>
-                    <option value="A">La Mayor</option><option value="A#">La# Mayor</option><option value="B">Si Mayor</option>
-                </select>
+    <!-- ==================== INTRO / PRESENTACIÓN (5s automática) ==================== -->
+    <div id="introOverlay" class="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+        <div class="intro-card">
+            <div class="intro-logo-wrap">
+                <img src="ICO.jpeg" alt="Logotipo Explorador GMC Interactivo" class="intro-logo">
             </div>
-            <p class="text-sm">La escala de <span id="scaleName">Do Mayor</span> contiene siete notas:</p>
-            <div id="originalNotes" class="note-display"></div>
-        </div>
-
-        <div id="customMode" class="text-center mb-4 hidden">
-            <h2 class="font-semibold mb-1">Paso 1: Selecciona las notas</h2>
-            <p id="selectionMessage" class="text-sm text-gray-500">Selecciona 7 notas en el orden deseado. La primera nota será la raíz.</p>
-            <div id="selectableNotes" class="note-display horizontal-scroll"></div>
-        </div>
-
-        <div class="text-center mb-4 hidden" id="step2Section">
-            <h2 class="font-semibold mb-1">Paso 2: La Escala Comprimida</h2>
-            <p class="text-sm text-gray-400">La nota raíz (<span id="rootNote"></span>) ha sido removida, dejando las siguientes notas:</p>
-            <div id="compressedNotesDisplay" class="note-display"></div>
-            <button id="toggleEnharmonicBtn" class="bg-gray-600 text-white text-sm py-1 px-3 rounded-full hover:bg-gray-500 transition-colors mt-2">
-                <span id="enharmonicBtnText">Cambiar a Bemoles</span>
-            </button>
-        </div>
-
-        <div class="text-center mb-4 hidden" id="step3Section">
-            <h2 class="font-semibold mb-1">Paso 3: Selecciona una combinación</h2>
-            <div id="combinationButtons" class="flex flex-wrap justify-center gap-2 mb-2"></div>
-            <button id="resetBtn" class="bg-gray-600 text-white text-sm py-1 px-3 rounded-full hover:bg-gray-500 transition-colors">Reiniciar</button>
-        </div>
-        
-        <div id="pairingDisplay" class="pairing-display">
-            <div id="group1" class="note-group"><h3 class="text-md font-bold mb-1"></h3><div class="notes"></div></div>
-            <div id="group2" class="note-group"><h3 class="text-md font-bold mb-1"></h3><div class="notes"></div></div>
-            <div id="group3" class="note-group">
-                <h3 class="text-md font-bold mb-1">Grupo 3: Notas aleatorias</h3>
-                <div class="flex flex-col items-center gap-2">
-                    <div class="flex items-center gap-2 mt-2 text-sm">
-                        <label for="noteCountSelect">Número de notas:</label>
-                        <select id="noteCountSelect" class="bg-gray-700 text-white text-sm p-1 w-12 rounded-lg border border-gray-600 text-center">
-                            <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-                            <option value="4">4</option><option value="5">5</option><option value="6" selected>6</option>
-                        </select>
-                    </div>
-                    <div class="flex items-center gap-2 mt-2 text-sm">
-                        <label for="rhythmSelect">Ritmo:</label>
-                        <select id="rhythmSelect" class="bg-gray-700 text-white text-sm p-1 rounded-lg border border-gray-600 text-center">
-                            <option value="4n">Negras</option><option value="8n" selected>Corcheas</option><option value="16n">Semicorcheas</option>
-                        </select>
-                        <button id="shuffleGroup3Btn" class="play-button bg-blue-600 hover:bg-blue-500">Aleatorio</button>
-                        <button id="playGroup3Btn" class="play-button">Play</button>
-                    </div>
-                </div>
-                <div class="note-display notes mt-2"></div>
+            <span class="intro-badge">Generic Modality Compression</span>
+            <h1 id="introTitle" class="intro-title">Explorador GMC Interactivo</h1>
+            <p class="intro-subtitle">
+                Armonía moderna para guitarra y requinto con diagramas, digitación, partitura en clave de sol, generador melódico/armónico y repertorio de jazz interactivo.
+            </p>
+            <div class="intro-credits">
+                <span class="intro-credits-label">Creado y diseñado por</span>
+                <span class="intro-credits-author">Juan Miguel Ríos Redondo</span>
             </div>
-        </div>
-        <div id="infoMessage" class="mt-4 text-center"></div>
-
-        <!-- Fretboard Section -->
-        <div id="fretboardSection" class="mt-6 border-t border-gray-700 pt-4 hidden">
-            <h2 class="font-semibold mb-2 text-center text-cyan-400">Visualizador de Mástil</h2>
-            <div id="fretboardControls" class="flex flex-wrap justify-center items-center gap-x-4 gap-y-2 mb-3 text-sm">
-                 <label><input type="radio" name="fretboardView" value="full" class="mr-1 accent-cyan-400" checked> Escala Completa</label>
-                 <label><input type="radio" name="fretboardView" value="compressed" class="mr-1 accent-cyan-400"> Escala Comprimida</label>
-                 <label><input type="radio" name="fretboardView" value="group1" class="mr-1 accent-cyan-400"> Grupo 1</label>
-                 <label><input type="radio" name="fretboardView" value="group2" class="mr-1 accent-cyan-400"> Grupo 2</label>
+            <div class="intro-progress-track" aria-hidden="true">
+                <div id="introProgressBar" class="intro-progress-bar"></div>
             </div>
-            <div id="fretboard-container" class="visualizer-container">
-                <!-- Fretboard will be generated here by JS -->
-            </div>
+            <p class="intro-hint">Basado en <em>Creative Chordal Harmony for Guitar</em> · Cargando entorno musical...</p>
         </div>
     </div>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            // DATA & CONSTANTS
-            const notesChromatic = [
-                { sharp: 'C', flat: 'C', playback: 'C' }, { sharp: 'C#', flat: 'D♭', playback: 'Db' },
-                { sharp: 'D', flat: 'D', playback: 'D' }, { sharp: 'D#', flat: 'E♭', playback: 'Eb' },
-                { sharp: 'E', flat: 'E', playback: 'E' }, { sharp: 'F', flat: 'F', playback: 'F' },
-                { sharp: 'F#', flat: 'G♭', playback: 'Gb' }, { sharp: 'G', flat: 'G', playback: 'G' },
-                { sharp: 'G#', flat: 'A♭', playback: 'Ab' }, { sharp: 'A', flat: 'A', playback: 'A' },
-                { sharp: 'A#', flat: 'B♭', playback: 'Bb' }, { sharp: 'B', flat: 'B', playback: 'B' }
-            ];
-            const scaleNamesSpanish = { 'C': 'Do Mayor', 'C#': 'Do# Mayor', 'D': 'Re Mayor', 'D#': 'Re# Mayor', 'E': 'Mi Mayor', 'F': 'Fa Mayor', 'F#': 'Fa# Mayor', 'G': 'Sol Mayor', 'G#': 'Sol# Mayor', 'A': 'La Mayor', 'A#': 'La# Mayor', 'B': 'Si Mayor' };
-            const closedGmcPairings = [ { family1: 'Triada', family2: 'Triada', group1: [0, 2, 4], group2: [1, 3, 5] }, { family1: 'Triada', family2: '7th no 5', group1: [3, 5, 0], group2: [2, 4, 1] }, { family1: 'Triada', family2: '7th no 3', group1: [5, 0, 2], group2: [4, 1, 3] }, { family1: 'Sus4', family2: 'Sus4', group1: [5, 1, 2], group2: [4, 0, 3] }, { family1: 'Sus4', family2: '7th no 5', group1: [4, 0, 1], group2: [3, 5, 2] }, { family1: 'Sus4', family2: '7th no 3', group1: [1, 4, 5], group2: [2, 3, 0] }, { family1: 'Cluster', family2: 'Cluster', group1: [2, 0, 1], group2: [4, 5, 3] }, { family1: 'Cluster', family2: '7th no 5', group1: [3, 1, 2], group2: [5, 0, 4] }, { family1: 'Cluster', family2: '7th no 3', group1: [2, 3, 4], group2: [0, 1, 5] }, { family1: '7th no 5', family2: '7th no 3', group1: [0, 1, 3], group2: [5, 2, 4] } ];
-            const openGmcPairings = [ { family1: 'Triada', family2: 'Triada', group1: [0, 4, 2], group2: [1, 5, 3] }, { family1: 'Triada', family2: '7th no 5', group1: [3, 0, 5], group2: [2, 1, 4] }, { family1: 'Triada', family2: '7th no 3', group1: [5, 2, 0], group2: [4, 3, 1] }, { family1: 'Sus4', family2: 'Sus4', group1: [5, 2, 1], group2: [4, 3, 0] }, { family1: 'Sus4', family2: '7th no 5', group1: [4, 1, 0], group2: [3, 2, 1] }, { family1: 'Sus4', family2: '7th no 3', group1: [1, 5, 4], group2: [2, 0, 3] }, { family1: 'Cluster', family2: 'Cluster', group1: [2, 1, 0], group2: [4, 3, 5] }, { family1: 'Cluster', family2: '7th no 5', group1: [3, 2, 1], group2: [5, 4, 0] }, { family1: 'Cluster', family2: '7th no 3', group1: [2, 4, 3], group2: [0, 5, 1] }, { family1: '7th no 5', family2: '7th no 3', group1: [0, 3, 1], group2: [5, 4, 2] } ];
-            const openInversionMap = { '0,4,2': { fundamental: [0, 4, 2], first: [2, 0, 4], second: [4, 2, 0] }, '1,5,3': { fundamental: [1, 5, 3], first: [3, 1, 5], second: [5, 3, 1] }, '3,0,5': { fundamental: [3, 0, 5], first: [5, 3, 0], second: [0, 5, 3] }, '2,1,4': { fundamental: [2, 1, 4], first: [4, 2, 1], second: [1, 4, 2] }, '5,2,0': { fundamental: [5, 2, 0], first: [0, 5, 2], second: [2, 0, 5] }, '4,3,1': { fundamental: [4, 3, 1], first: [1, 4, 3], second: [3, 1, 4] }, '5,2,1': { fundamental: [5, 2, 1], first: [1, 5, 2], second: [2, 1, 5] }, '4,3,0': { fundamental: [4, 3, 0], first: [0, 4, 3], second: [3, 0, 4] }, '4,1,0': { fundamental: [4, 1, 0], first: [0, 4, 1], second: [1, 0, 4] }, '3,2,1': { fundamental: [3, 2, 1], first: [1, 3, 2], second: [2, 1, 3] }, '1,5,4': { fundamental: [1, 5, 4], first: [4, 1, 5], second: [5, 4, 1] }, '2,0,3': { fundamental: [2, 0, 3], first: [3, 2, 0], second: [0, 3, 2] }, '2,1,0': { fundamental: [2, 1, 0], first: [0, 2, 1], second: [1, 0, 2] }, '4,3,5': { fundamental: [4, 3, 5], first: [5, 4, 3], second: [3, 5, 4] }, '5,4,0': { fundamental: [5, 4, 0], first: [0, 5, 4], second: [4, 0, 5] }, '2,4,3': { fundamental: [2, 4, 3], first: [3, 2, 4], second: [4, 3, 2] }, '0,5,1': { fundamental: [0, 5, 1], first: [1, 0, 5], second: [5, 1, 0] }, '0,3,1': { fundamental: [0, 3, 1], first: [1, 0, 3], second: [3, 1, 0] }, '5,4,2': { fundamental: [5, 4, 2], first: [2, 5, 4], second: [4, 2, 5] }, };
-            const guitarTuning = [4, 9, 2, 7, 11, 4]; // E A D G B e
-            const SHARP_NOTES = notesChromatic.map(n => n.sharp);
+    <!-- ==================== APLICACIÓN PRINCIPAL ==================== -->
+    <main class="container">
+        <header class="app-header">
+            <div class="header-brand">
+                <img src="ICO.jpeg" alt="GMC Logo" class="header-ico">
+                <h1 class="app-title">Explorador GMC Interactivo</h1>
+            </div>
+            <p class="app-author">Diseñado por: <strong>Juan Miguel Ríos Redondo</strong></p>
+            <p class="app-desc">
+                Explora de forma interactiva el concepto de "Generic Modality Compression" (GMC) del libro <em>Creative Chordal Harmony for Guitar</em>.
+            </p>
+            <div class="header-actions">
+                <button id="themeToggleBtn" type="button" class="btn btn-secondary btn-sm" aria-label="Cambiar entre modo claro y oscuro">🌙 Modo Oscuro</button>
+                <button id="showIntroBtn" type="button" class="btn btn-secondary btn-sm">🎬 Ver Presentación</button>
+            </div>
+        </header>
 
-            // DOM elements
-            const modeSelect = document.getElementById('modeSelect');
-            const triadVoicingSelect = document.getElementById('triadVoicingSelect');
-            const majorModeSection = document.getElementById('majorMode');
-            const customModeSection = document.getElementById('customMode');
-            const scaleSelect = document.getElementById('scaleSelect');
-            const scaleNameSpan = document.getElementById('scaleName');
-            const originalNotesDisplay = document.getElementById('originalNotes');
-            const selectableNotesContainer = document.getElementById('selectableNotes');
-            const selectionMessage = document.getElementById('selectionMessage');
-            const compressedNotesDisplay = document.getElementById('compressedNotesDisplay');
-            const combinationButtonsContainer = document.getElementById('combinationButtons');
-            const resetBtn = document.getElementById('resetBtn');
-            const pairingDisplay = document.getElementById('pairingDisplay');
-            const group1Display = document.getElementById('group1');
-            const group2Display = document.getElementById('group2');
-            const group1NotesDiv = group1Display.querySelector('.notes');
-            const group2NotesDiv = group2Display.querySelector('.notes');
-            const group3NotesDiv = document.querySelector('#group3 .notes');
-            const infoMessage = document.getElementById('infoMessage');
-            const step2Section = document.getElementById('step2Section');
-            const step3Section = document.getElementById('step3Section');
-            const rootNoteSpan = document.getElementById('rootNote');
-            const noteCountSelect = document.getElementById('noteCountSelect');
-            const rhythmSelect = document.getElementById('rhythmSelect');
-            const playGroup3Btn = document.getElementById('playGroup3Btn');
-            const shuffleGroup3Btn = document.getElementById('shuffleGroup3Btn');
-            const toggleEnharmonicBtn = document.getElementById('toggleEnharmonicBtn');
-            const enharmonicBtnText = document.getElementById('enharmonicBtnText');
-            const fretboardSection = document.getElementById('fretboardSection');
-            const fretboardControls = document.getElementById('fretboardControls');
+        <!-- Navegación Principal: Explorador GMC / Repertorio de Jazz -->
+        <nav class="view-tabs" aria-label="Secciones de estudio">
+            <button id="tabExplorerBtn" type="button" class="view-tab-btn is-active" aria-selected="true">🔬 Explorador GMC</button>
+            <button id="tabJazzBtn" type="button" class="view-tab-btn" aria-selected="false">🎷 Repertorio de Jazz</button>
+        </nav>
 
-            // Application state
-            let synth = new Tone.Synth().toDestination();
-            let fullScale = [];
-            let compressedNotes = [];
-            let selectedCustomNotes = [];
-            let currentGmcPairings = closedGmcPairings;
-            let currentSelectedPairingIndex = -1;
-            let currentRootNote = 'C';
-            let noteSpellings = {};
-            let group3NotesToPlay = []; // State variable for group 3 notes
+        <!-- Barra de Controles Globales -->
+        <section id="toolControls" class="toolbar" aria-label="Controles principales">
+            <div class="toolbar-row" id="explorerOnlyControls">
+                <div class="control-group">
+                    <label for="modeSelect">Modo:</label>
+                    <select id="modeSelect" class="select-input">
+                        <option value="major">4 Sistemas (28 Modos)</option>
+                        <option value="custom">Escala Personalizada</option>
+                    </select>
+                </div>
 
-            // UTILITY FUNCTIONS
-            const getNoteSpelling = (note) => {
-                const noteObj = notesChromatic.find(n => n.sharp === note || n.flat === note);
-                const canonicalNote = noteObj ? noteObj.sharp : note;
-                return noteSpellings[canonicalNote] || note;
-            };
-            const findCanonicalNote = (note) => {
-                const noteObj = notesChromatic.find(n => n.sharp === note || n.flat === note);
-                return noteObj ? noteObj.sharp : note;
-            };
-            const getPlaybackNote = (note) => {
-                const noteObj = notesChromatic.find(n => n.sharp === note || n.flat === note);
-                return noteObj ? noteObj.playback : note;
-            };
-            const generateMajorScale = (rootNote) => {
-                const rootIndex = SHARP_NOTES.indexOf(rootNote);
-                const scaleSteps = [0, 2, 4, 5, 7, 9, 11];
-                return scaleSteps.map(step => SHARP_NOTES[(rootIndex + step) % 12]);
-            };
+                <div class="control-group" id="scaleTypeGroup">
+                    <label for="scaleTypeSelect">Escala:</label>
+                    <select id="scaleTypeSelect" class="select-input select-wide"></select>
+                </div>
 
-            // FRETBOARD FUNCTIONS
-            const createFretboard = (containerId, numFrets = 15) => {
-                const container = document.getElementById(containerId);
-                container.innerHTML = ''; 
-                const area = document.createElement('div');
-                area.className = 'fretboard-area';
-                const openStringsContainer = document.createElement('div');
-                openStringsContainer.className = 'open-strings';
-                ['E', 'B', 'G', 'D', 'A', 'E'].forEach(noteName => {
-                    const nameDiv = document.createElement('div');
-                    nameDiv.className = 'open-string-name';
-                    nameDiv.textContent = noteName;
-                    openStringsContainer.appendChild(nameDiv);
-                });
-                area.appendChild(openStringsContainer);
-                const wrapper = document.createElement('div');
-                wrapper.className = 'fretboard-wrapper';
-                const fretboard = document.createElement('div');
-                fretboard.className = 'fretboard';
-                const reversedTuning = [...guitarTuning].reverse();
-                reversedTuning.forEach((openNoteIndex, stringIndex) => {
-                    const stringDiv = document.createElement('div');
-                    stringDiv.className = 'string';
-                    const nut = document.createElement('div');
-                    nut.className = 'fret nut';
-                    stringDiv.appendChild(nut);
-                    for (let i = 0; i < numFrets; i++) {
-                        const fret = document.createElement('div');
-                        fret.className = 'fret';
-                        fret.dataset.string = 5 - stringIndex;
-                        fret.dataset.fret = i + 1;
-                        const noteFixed = document.createElement('div');
-                        noteFixed.className = 'note-fixed';
-                        const noteIndex = (openNoteIndex + i + 1) % 12;
-                        const noteName = SHARP_NOTES[noteIndex];
-                        noteFixed.textContent = noteName;
-                        noteFixed.dataset.note = noteName;
-                        noteFixed.addEventListener('click', (e) => {
-                            if (e.currentTarget.classList.contains('in-scale')) {
-                                playAndHighlightNote(noteName, e.currentTarget);
-                            }
-                        });
-                        fret.appendChild(noteFixed);
-                        stringDiv.appendChild(fret);
-                    }
-                    fretboard.appendChild(stringDiv);
-                });
-                wrapper.appendChild(fretboard);
-                const inlayContainer = document.createElement('div');
-                inlayContainer.className = 'inlay-container';
-                const markers = { 3: 'single', 5: 'single', 7: 'single', 9: 'single', 12: 'double', 15: 'single' };
-                for (let i = 1; i <= numFrets; i++) {
-                    const inlayFret = document.createElement('div');
-                    inlayFret.className = 'inlay-fret';
-                    if (markers[i]) {
-                        const dot = document.createElement('div');
-                        dot.className = `inlay-dot ${markers[i] === 'double' ? 'double' : ''}`;
-                        inlayFret.appendChild(dot);
-                    }
-                    inlayContainer.appendChild(inlayFret);
-                }
-                wrapper.appendChild(inlayContainer);
-                area.appendChild(wrapper);
-                container.appendChild(area);
+                <div class="control-group" id="keySelectGroup">
+                    <label for="scaleSelect">Tonalidad:</label>
+                    <select id="scaleSelect" class="select-input"></select>
+                </div>
 
-                // Fret numbers container
-                const fretNumbersContainer = document.createElement('div');
-                fretNumbersContainer.className = 'fretboard-area fret-numbers';
-                const openStringsSpacer = document.createElement('div');
-                openStringsSpacer.className = 'open-strings';
-                fretNumbersContainer.appendChild(openStringsSpacer);
-                const numbersWrapper = document.createElement('div');
-                numbersWrapper.className = 'fret-numbers-wrapper';
-                const nutSpacer = document.createElement('div');
-                nutSpacer.className = 'fret nut';
-                numbersWrapper.appendChild(nutSpacer);
-                const numbersToShow = { 3: '3', 5: '5', 7: '7', 9: '9', 12: '12', 15: '15' };
-                for (let i = 1; i <= numFrets; i++) {
-                    const numberDiv = document.createElement('div');
-                    numberDiv.className = 'fret-number';
-                    numberDiv.textContent = numbersToShow[i] || '';
-                    numbersWrapper.appendChild(numberDiv);
-                }
-                fretNumbersContainer.appendChild(numbersWrapper);
-                container.appendChild(fretNumbersContainer);
-            };
+                <div class="control-group">
+                    <label for="positionsViewSelect">Diagramas:</label>
+                    <select id="positionsViewSelect" class="select-input">
+                        <option value="single">Posición 1 a 1</option>
+                        <option value="all">Todas (Recorrido)</option>
+                    </select>
+                </div>
+            </div>
 
-            const updateFretboard = (containerId, rootNote, scaleNotes, group1Notes = [], group2Notes = []) => {
-                const canonicalScaleNotes = scaleNotes.map(findCanonicalNote);
-                const canonicalRootNote = rootNote ? findCanonicalNote(rootNote) : null;
-                const canonicalGroup1 = group1Notes.map(findCanonicalNote);
-                const canonicalGroup2 = group2Notes.map(findCanonicalNote);
+            <div class="toolbar-row">
+                <div class="control-group">
+                    <label for="tuningSelect">Instrumento:</label>
+                    <select id="tuningSelect" class="select-input">
+                        <option value="guitar">Guitarra (EADGBE)</option>
+                        <option value="requinto">Requinto (ADGCEA)</option>
+                    </select>
+                </div>
 
-                document.querySelectorAll(`#${containerId} .note-fixed, #${containerId} .open-string-name`).forEach(el => {
-                    el.classList.remove('in-scale', 'root', 'group1-fret-note', 'group2-fret-note', 'full-scale-note');
-                });
+                <div class="control-group">
+                    <label for="triadVoicingSelect">Voicing:</label>
+                    <select id="triadVoicingSelect" class="select-input">
+                        <option value="closed">Cerrado</option>
+                        <option value="open">Abierto</option>
+                        <option value="mixed">Combinado (Cerrado + Abierto)</option>
+                    </select>
+                </div>
 
-                if (!scaleNotes || scaleNotes.length === 0) return;
+                <div class="control-group">
+                    <label for="labelDisplaySelect">Mostrar:</label>
+                    <select id="labelDisplaySelect" class="select-input">
+                        <option value="notes">Notas</option>
+                        <option value="intervals">Intervalos</option>
+                        <option value="both">Ambos</option>
+                    </select>
+                </div>
 
-                const reversedTuning = [...guitarTuning].reverse();
+                <button id="fingeringToggleBtn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">🖐️ Digitación: Off</button>
 
-                for (let string = 0; string < 6; string++) {
-                    // Handle open strings
-                    const openNoteIndex = reversedTuning[string];
-                    const openNoteCanonical = SHARP_NOTES[openNoteIndex % 12];
-                    const openStringLabel = document.querySelector(`#${containerId} .open-string-name:nth-child(${string + 1})`);
-                
-                    if (canonicalScaleNotes.includes(openNoteCanonical)) {
-                        if (openStringLabel) {
-                            openStringLabel.classList.add('in-scale');
-                             // Color logic for open strings - though less visible, good for consistency
-                             if (canonicalGroup1.length > 0 && canonicalGroup1.includes(openNoteCanonical)) {
-                                openStringLabel.classList.add('group1-fret-note');
-                             } else if (canonicalGroup2.length > 0 && canonicalGroup2.includes(openNoteCanonical)) {
-                                openStringLabel.classList.add('group2-fret-note');
-                             } else {
-                                openStringLabel.classList.add('full-scale-note');
-                             }
-                            if (openNoteCanonical === canonicalRootNote) openStringLabel.classList.add('root');
-                        }
-                    }
+                <div class="control-group">
+                    <label for="instrumentSelect">Timbre:</label>
+                    <select id="instrumentSelect" class="select-input">
+                        <option value="guitar">Cuerdas</option>
+                        <option value="synth">Sintetizador</option>
+                    </select>
+                </div>
 
-                    // Handle fretted notes
-                    for (let fret = 1; fret < 16; fret++) {
-                        const currentNoteIndex = (openNoteIndex + fret) % 12;
-                        const currentNoteCanonical = SHARP_NOTES[currentNoteIndex];
-                        const fretDiv = document.querySelector(`#${containerId} .fret[data-string='${5 - string}'][data-fret='${fret}']`);
-                        if (fretDiv) {
-                            const noteEl = fretDiv.querySelector('.note-fixed');
-                            noteEl.textContent = getNoteSpelling(currentNoteCanonical);
-                            if (canonicalScaleNotes.includes(currentNoteCanonical)) {
-                                noteEl.classList.add('in-scale');
-                                // Color logic for fretted notes
-                                if (canonicalGroup1.length > 0 && canonicalGroup1.includes(currentNoteCanonical)) {
-                                    noteEl.classList.add('group1-fret-note');
-                                } else if (canonicalGroup2.length > 0 && canonicalGroup2.includes(currentNoteCanonical)) {
-                                    noteEl.classList.add('group2-fret-note');
-                                } else {
-                                    noteEl.classList.add('full-scale-note');
-                                }
-                                if (currentNoteCanonical === canonicalRootNote) {
-                                    noteEl.classList.add('root');
-                                }
-                            }
-                        }
-                    }
-                }
-            };
-            
-            const updateFretboardView = () => {
-                const view = fretboardControls.querySelector('input:checked').value;
-                let notesToShow = [];
-                let rootToShow = null;
-                let group1Notes = [];
-                let group2Notes = [];
+                <div class="control-group">
+                    <label for="bpmSlider">Tempo:</label>
+                    <input id="bpmSlider" type="range" min="40" max="220" value="110" class="bpm-slider">
+                    <span id="bpmValue" class="bpm-value">110 BPM</span>
+                </div>
 
-                switch(view) {
-                    case 'full':
-                        notesToShow = fullScale;
-                        rootToShow = currentRootNote;
-                        break;
-                    case 'compressed':
-                        notesToShow = compressedNotes;
-                        rootToShow = currentRootNote;
-                        if(currentSelectedPairingIndex > -1 && compressedNotes.length === 6){
-                            group1Notes = currentGmcPairings[currentSelectedPairingIndex].group1.map(i => compressedNotes[i]);
-                            group2Notes = currentGmcPairings[currentSelectedPairingIndex].group2.map(i => compressedNotes[i]);
-                        }
-                        break;
-                    case 'group1':
-                        if(currentSelectedPairingIndex > -1 && compressedNotes.length === 6){
-                            notesToShow = currentGmcPairings[currentSelectedPairingIndex].group1.map(i => compressedNotes[i]);
-                            group1Notes = [...notesToShow]; // All notes to show are group 1
-                            rootToShow = notesToShow[0];
-                        }
-                        break;
-                    case 'group2':
-                         if(currentSelectedPairingIndex > -1 && compressedNotes.length === 6){
-                            notesToShow = currentGmcPairings[currentSelectedPairingIndex].group2.map(i => compressedNotes[i]);
-                            group2Notes = [...notesToShow]; // All notes to show are group 2
-                            rootToShow = notesToShow[0];
-                        }
-                        break;
-                }
-                updateFretboard('fretboard-container', rootToShow, notesToShow, group1Notes, group2Notes);
-            };
+                <button id="muteBtn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">🔊 Audio Activo</button>
+            </div>
+        </section>
 
-            // RENDER & UPDATE FUNCTIONS
-            const renderCustomScale = () => {
-                selectableNotesContainer.innerHTML = '';
-                notesChromatic.forEach(note => {
-                    const noteDiv = document.createElement('div');
-                    noteDiv.classList.add('note-circle', 'selectable');
-                    noteDiv.dataset.note = note.sharp;
-                    if (note.sharp === note.flat) {
-                        noteDiv.textContent = note.sharp;
-                    } else {
-                        noteDiv.innerHTML = `${note.sharp}<br/>${note.flat}`;
-                    }
-                    
-                    noteDiv.addEventListener('click', (event) => {
-                        const noteDiv = event.currentTarget;
-                        const note = noteDiv.dataset.note;
-                        
-                        const index = selectedCustomNotes.indexOf(note);
-                        
-                        if (index === -1 && selectedCustomNotes.length < 7) {
-                            selectedCustomNotes.push(note);
-                            noteDiv.classList.add('selected');
-                        } else if (index > -1) {
-                            selectedCustomNotes.splice(index, 1);
-                            noteDiv.classList.remove('selected');
-                        }
-                        updateAppCustom();
-                    });
-                    
-                    selectableNotesContainer.appendChild(noteDiv);
-                });
-                updateAppCustom();
-            };
+        <!-- ==================== VISTA 1: EXPLORADOR GMC ==================== -->
+        <div id="explorerView">
+            <!-- Paso 1: Modo 4 Sistemas / 28 Modos -->
+            <section id="majorMode" class="step-card">
+                <div class="step-header">
+                    <span class="step-badge">Paso 1</span>
+                    <h2 class="step-title">Escala Seleccionada</h2>
+                    <span id="scaleSystemBadge" class="system-badge">Sistema Escala Mayor · ID #01</span>
+                </div>
+                <p class="step-desc">
+                    <strong id="scaleName">Do Jónico</strong> — haz clic en cualquier nota para escuchar su altura real y verla en el mástil:
+                </p>
+                <div id="originalNotes" class="note-display"></div>
+            </section>
 
-            const renderApp = (mode) => {
-                // Reset state
-                selectedCustomNotes = [];
-                currentSelectedPairingIndex = -1; 
-                noteSpellings = {};
-                notesChromatic.forEach(note => {
-                    noteSpellings[note.sharp] = note.sharp;
-                });
+            <!-- Paso 1: Modo Personalizado -->
+            <section id="customMode" class="step-card hidden">
+                <div class="step-header">
+                    <span class="step-badge">Paso 1</span>
+                    <h2 class="step-title">Selecciona 7 Notas Personalizadas</h2>
+                </div>
+                <p id="selectionMessage" class="step-desc">Selecciona 7 notas en el orden deseado. La primera nota será la raíz (0/7).</p>
+                <div id="selectableNotes" class="note-display horizontal-scroll"></div>
+                <div class="custom-presets-bar">
+                    <input id="customScaleNameInput" type="text" class="custom-name-input" placeholder="Nombre de escala..." maxlength="32">
+                    <button id="saveCustomScaleBtn" type="button" class="btn btn-primary btn-sm">Guardar Escala</button>
+                    <select id="savedCustomScalesSelect" class="select-input">
+                        <option value="">— Escalas guardadas —</option>
+                    </select>
+                    <button id="deleteCustomScaleBtn" type="button" class="btn btn-secondary btn-sm">Eliminar</button>
+                </div>
+            </section>
 
-                if (mode === 'major') {
-                    majorModeSection.classList.remove('hidden');
-                    customModeSection.classList.add('hidden');
-                    renderMajorScale(scaleSelect.value);
-                } else if (mode === 'custom') {
-                    majorModeSection.classList.add('hidden');
-                    customModeSection.classList.remove('hidden');
-                    renderCustomScale();
-                }
-            };
-            
-            const renderAllNotes = () => {
-                if (modeSelect.value === 'major') renderMajorScale(currentRootNote);
-                else updateAppCustom();
-            };
-            const renderMajorScale = (rootNote) => {
-                currentRootNote = rootNote;
-                fullScale = generateMajorScale(rootNote);
-                compressedNotes = fullScale.slice(1);
-                originalNotesDisplay.innerHTML = '';
-                fullScale.forEach((note, index) => {
-                    const noteDiv = document.createElement('div');
-                    noteDiv.className = `note-circle ${index === 0 ? 'root' : 'uncompressed'}`;
-                    noteDiv.textContent = getNoteSpelling(note);
-                    noteDiv.dataset.note = note;
-                    if (index !== 0) noteDiv.addEventListener('click', () => handleNoteEnharmonicClick(note));
-                    originalNotesDisplay.appendChild(noteDiv);
-                });
-                scaleNameSpan.textContent = scaleNamesSpanish[rootNote] || `${getNoteSpelling(rootNote)} Mayor`;
-                step2Section.classList.remove('hidden');
-                step3Section.classList.remove('hidden');
-                fretboardSection.classList.remove('hidden');
-                rootNoteSpan.textContent = getNoteSpelling(rootNote);
-                updateCompressedNotesDisplay();
-                updateCombinationButtonsAndRenderPairing();
-            };
-            const updateAppCustom = () => {
-                currentRootNote = selectedCustomNotes.length > 0 ? selectedCustomNotes[0] : null;
-                fullScale = selectedCustomNotes;
-                compressedNotes = selectedCustomNotes.slice(1);
-                if(currentRootNote) rootNoteSpan.textContent = getNoteSpelling(currentRootNote);
-                if (selectedCustomNotes.length === 7) {
-                    selectionMessage.textContent = '¡7 notas seleccionadas!';
-                    selectionMessage.classList.add('text-green-500', 'font-bold');
-                    step2Section.classList.remove('hidden');
-                    step3Section.classList.remove('hidden');
-                    fretboardSection.classList.remove('hidden');
-                    updateCompressedNotesDisplay();
-                    updateCombinationButtonsAndRenderPairing();
-                } else {
-                    step2Section.classList.add('hidden');
-                    step3Section.classList.add('hidden');
-                    fretboardSection.classList.add('hidden');
-                    selectionMessage.textContent = `Selecciona 7 notas en el orden deseado. La primera nota será la raíz. (${selectedCustomNotes.length}/7)`;
-                    selectionMessage.classList.remove('text-green-500', 'font-bold');
-                    renderPairing();
-                }
-            };
-            const updateCompressedNotesDisplay = () => {
-                compressedNotesDisplay.innerHTML = '';
-                if (compressedNotes.length > 0) {
-                    compressedNotes.forEach(note => {
-                        const noteDiv = document.createElement('div');
-                        noteDiv.className = 'note-circle compressed';
-                        noteDiv.textContent = getNoteSpelling(note);
-                        noteDiv.dataset.note = note;
-                        noteDiv.addEventListener('click', () => handleNoteEnharmonicClick(note));
-                        compressedNotesDisplay.appendChild(noteDiv);
-                    });
-                }
-                updateFretboardView();
-            };
-            const updateCombinationButtonsAndRenderPairing = () => {
-                combinationButtonsContainer.innerHTML = '';
-                if (compressedNotes.length === 6) {
-                    currentGmcPairings.forEach((pairing, index) => {
-                        const button = document.createElement('button');
-                        button.className = 'combination-button';
-                        button.textContent = `${index + 1}. ${pairing.family1} / ${pairing.family2}`;
-                        button.dataset.index = index;
-                        button.addEventListener('click', handleCombinationSelection);
-                        combinationButtonsContainer.appendChild(button);
-                    });
-                    
-                    const pairingToSelect = currentSelectedPairingIndex > -1 ? currentSelectedPairingIndex : 0;
-                    const btnToActivate = combinationButtonsContainer.querySelector(`[data-index="${pairingToSelect}"]`);
-                    if(btnToActivate){
-                        btnToActivate.click();
-                    } else {
-                        renderPairing();
-                    }
-                } else {
-                    renderPairing();
-                }
-            };
-            const renderPairing = (pairing = null) => {
-                group1NotesDiv.innerHTML = ''; group2NotesDiv.innerHTML = ''; group3NotesDiv.innerHTML = '';
-                pairingDisplay.style.display = 'none'; infoMessage.style.display = 'block';
-                infoMessage.innerHTML = `<p class="text-sm text-gray-500">Selecciona una combinación para ver el emparejamiento.</p>`;
-                if (pairing && compressedNotes.length === 6) {
-                    infoMessage.style.display = 'none'; pairingDisplay.style.display = 'flex';
-                    const currentVoicing = triadVoicingSelect.value;
-                    const renderGroup = (notesContainer, indices, familyName, groupClass) => {
-                        notesContainer.innerHTML = '';
-                        const isTriad = familyName.includes('Triada') || familyName.includes('Sus') || familyName.includes('Cluster') || familyName.includes('7th');
-                        if (isTriad) {
-                            const inversionNames = ['Fundamental', '1ra inversión', '2da inversión'];
-                            ['0', '1', '2'].forEach((inversionType, idx) => {
-                                const inversionGroup = document.createElement('div'); inversionGroup.className = 'triad-inversion-group';
-                                const titleSpan = document.createElement('span'); titleSpan.className = 'inversion-title';
-                                if (currentVoicing === 'open') { if (idx === 0) titleSpan.textContent = inversionNames[0]; else if (idx === 1) titleSpan.textContent = inversionNames[2]; else if (idx === 2) titleSpan.textContent = inversionNames[1]; } else { titleSpan.textContent = inversionNames[idx]; }
-                                inversionGroup.appendChild(titleSpan);
-                                const notesDiv = document.createElement('div'); notesDiv.className = 'inversion-notes-row';
-                                let invertedIndices;
-                                if (currentVoicing === 'open') { if (idx === 0) invertedIndices = indices; else if (idx === 1) invertedIndices = applyInversion(indices, '2', 'open'); else if (idx === 2) invertedIndices = applyInversion(indices, '1', 'open'); } else { invertedIndices = applyInversion(indices, inversionType, 'closed'); }
-                                invertedIndices.forEach(index => { 
-                                    const note = compressedNotes[index]; 
-                                    const noteDiv = document.createElement('div'); 
-                                    noteDiv.className = `note-circle ${groupClass}`;
-                                    noteDiv.textContent = getNoteSpelling(note); 
-                                    noteDiv.dataset.note = note; 
-                                    noteDiv.addEventListener('click', () => playAndHighlightNote(note, noteDiv)); 
-                                    notesDiv.appendChild(noteDiv); 
-                                });
-                                inversionGroup.appendChild(notesDiv); notesContainer.appendChild(inversionGroup);
-                            });
-                        }
-                    };
-                    renderGroup(group1NotesDiv, pairing.group1, pairing.family1, 'group1-note'); 
-                    group1Display.querySelector('h3').textContent = `Grupo 1: ${pairing.family1}`;
-                    renderGroup(group2NotesDiv, pairing.group2, pairing.family2, 'group2-note'); 
-                    group2Display.querySelector('h3').textContent = `Grupo 2: ${pairing.family2}`;
-                    shuffleGroup3();
-                }
-                updateFretboardView();
-            };
+            <!-- Paso 2: Escala Comprimida -->
+            <section id="step2Section" class="step-card hidden">
+                <div class="step-header">
+                    <span class="step-badge">Paso 2</span>
+                    <h2 class="step-title">La Escala Comprimida (6 Notas)</h2>
+                </div>
+                <p class="step-desc">
+                    La nota raíz (<strong id="rootNote"></strong>) ha sido removida, dejando 6 notas para formar pares de acordes (clic en una nota para alternar su enarmonía):
+                </p>
+                <div id="compressedNotesDisplay" class="note-display"></div>
+                <div class="step-actions">
+                    <button id="toggleEnharmonicBtn" type="button" class="btn btn-secondary btn-sm">
+                        <span id="enharmonicBtnText">Cambiar a Bemoles (♭)</span>
+                    </button>
+                </div>
+            </section>
 
-            // EVENT HANDLERS
-            const handleNoteEnharmonicClick = (note) => {
-                const canonicalNote = findCanonicalNote(note);
-                const noteObject = notesChromatic.find(n => n.sharp === canonicalNote);
-                if (noteObject.sharp !== noteObject.flat) {
-                    noteSpellings[canonicalNote] = getNoteSpelling(note) === noteObject.sharp ? noteObject.flat : noteObject.sharp;
-                    renderAllNotes();
-                }
-            };
-            const handleCombinationSelection = (event) => {
-                const button = event.target;
-                currentSelectedPairingIndex = parseInt(button.dataset.index);
-                document.querySelectorAll('.combination-button').forEach(btn => btn.classList.remove('active'));
-                button.classList.add('active');
-                renderPairing(currentGmcPairings[currentSelectedPairingIndex]);
-            };
-            const applyInversion = (noteIndices, inversion, voicing) => {
-                if (noteIndices.length !== 3) return noteIndices; const indicesStr = noteIndices.join(',');
-                if (voicing === 'closed') { if (inversion === '1') return [noteIndices[1], noteIndices[2], noteIndices[0]]; else if (inversion === '2') return [noteIndices[2], noteIndices[0], noteIndices[1]]; } 
-                else if (voicing === 'open') { const inversions = openInversionMap[indicesStr]; if (inversions) { if (inversion === '1') return inversions.first; else if (inversion === '2') return inversions.second; } }
-                return noteIndices;
-            };
+            <!-- Paso 3: Combinaciones GMC -->
+            <section id="step3Section" class="step-card hidden">
+                <div class="step-header">
+                    <span class="step-badge">Paso 3</span>
+                    <h2 class="step-title">Selecciona una Combinación GMC</h2>
+                </div>
+                <div id="combinationButtons" class="combination-buttons"></div>
+                <div class="step-actions">
+                    <button id="resetBtn" type="button" class="btn btn-secondary btn-sm">Reiniciar</button>
+                </div>
+            </section>
 
-            const highlightNote = (element) => {
-                const originalClasses = element.className;
-                element.classList.add('active-note');
-                setTimeout(() => {
-                    element.className = originalClasses;
-                }, 300);
-            };
+            <!-- Emparejamiento: Grupo 1, Grupo 2 y Grupo 3 -->
+            <section id="pairingDisplay" class="pairing-display">
+                <article id="group1" class="note-group">
+                    <div class="note-group-header">
+                        <h3 class="note-group-title"><span class="group-dot g1"></span><span class="group-title-text">Grupo 1</span></h3>
+                    </div>
+                    <div class="notes inversions-list"></div>
+                </article>
 
-            const playAndHighlightNote = (note, element) => {
-                Tone.start();
-                synth.triggerAttackRelease(getPlaybackNote(note) + '4', '8n');
-                highlightNote(element);
-            };
+                <article id="group2" class="note-group">
+                    <div class="note-group-header">
+                        <h3 class="note-group-title"><span class="group-dot g2"></span><span class="group-title-text">Grupo 2</span></h3>
+                    </div>
+                    <div class="notes inversions-list"></div>
+                </article>
 
-            const shuffleGroup3 = () => {
-                group3NotesDiv.innerHTML = '';
-                group3NotesToPlay = [];
-                const allNotes = [...compressedNotes];
-                const noteCount = parseInt(noteCountSelect.value) || 6;
-                if (allNotes.length < 1) return;
+                <!-- Grupo 3: Generador Melódico y Armónico GMC por Zonas -->
+                <article id="group3" class="note-group group3-card">
+                    <div class="note-group-header g3-header-wrap">
+                        <h3 class="note-group-title"><span class="group-dot g3"></span><span>Grupo 3: Generador Melódico y Armónico GMC</span></h3>
+                        <div class="g3-mode-switch" role="group" aria-label="Modo del generador">
+                            <button id="g3ModeMelodicBtn" type="button" class="btn btn-secondary btn-sm active-toggle">🎵 Melódico</button>
+                            <button id="g3ModeHarmonicBtn" type="button" class="btn btn-secondary btn-sm">🎹 Armónico</button>
+                        </div>
+                    </div>
 
-                for (let i = allNotes.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [allNotes[i], allNotes[j]] = [allNotes[j], allNotes[i]];
-                }
-                
-                const notesToRender = allNotes.slice(0, noteCount);
+                    <div class="group3-controls">
+                        <!-- Controles exclusivos de modo Melódico -->
+                        <div id="g3MelodicControls" class="g3-subcontrols">
+                            <div class="control-group">
+                                <label for="g3ContourSelect">Patrón:</label>
+                                <select id="g3ContourSelect" class="select-input">
+                                    <option value="alternate" selected>Alternancia G1 ↔ G2</option>
+                                    <option value="ascending">Ascendente por grados</option>
+                                    <option value="descending">Descendente por grados</option>
+                                    <option value="pivot">Motivo / Pivote</option>
+                                    <option value="musicalRandom">Aleatorio Musical</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label for="noteCountSelect">Notas:</label>
+                                <select id="noteCountSelect" class="select-input">
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="5">5</option>
+                                    <option value="6" selected>6</option>
+                                    <option value="8">8</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label for="rhythmSelect">Ritmo:</label>
+                                <select id="rhythmSelect" class="select-input">
+                                    <option value="4n">Negras</option>
+                                    <option value="8n" selected>Corcheas</option>
+                                    <option value="8t">Tresillos</option>
+                                    <option value="16n">Semicorcheas</option>
+                                </select>
+                            </div>
+                        </div>
 
-                notesToRender.forEach(note => {
-                    const noteDiv = document.createElement('div'); noteDiv.className = 'note-circle'; noteDiv.textContent = getNoteSpelling(note); noteDiv.dataset.note = note; noteDiv.addEventListener('click', () => playAndHighlightNote(note, noteDiv)); group3NotesDiv.appendChild(noteDiv);
-                    group3NotesToPlay.push({ note: note, element: noteDiv });
-                });
-            };
-            const playGroup3Notes = () => {
-                if (group3NotesToPlay.length === 0) return;
-                
-                Tone.start(); 
-                Tone.Transport.stop();
-                Tone.Transport.cancel();
+                        <!-- Controles exclusivos de modo Armónico -->
+                        <div id="g3HarmonicControls" class="g3-subcontrols hidden">
+                            <div class="control-group">
+                                <label for="g3ChordCountSelect">Acordes:</label>
+                                <select id="g3ChordCountSelect" class="select-input">
+                                    <option value="2">2</option>
+                                    <option value="4" selected>4</option>
+                                    <option value="6">6</option>
+                                    <option value="8">8</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label for="g3HarmonicPatternSelect">Enlace:</label>
+                                <select id="g3HarmonicPatternSelect" class="select-input">
+                                    <option value="voiceLeading" selected>Conducción Suave (G1↔G2)</option>
+                                    <option value="ascending">Ascendente por inversiones</option>
+                                    <option value="randomPair">Aleatorio G1 / G2</option>
+                                </select>
+                            </div>
+                            <div class="control-group">
+                                <label for="g3HarmonicRhythmSelect">Duración:</label>
+                                <select id="g3HarmonicRhythmSelect" class="select-input">
+                                    <option value="1n">Redondas</option>
+                                    <option value="2n" selected>Blancas</option>
+                                    <option value="4n">Negras</option>
+                                </select>
+                            </div>
+                        </div>
 
-                const rhythm = rhythmSelect.value; 
+                        <!-- Zona del instrumento y acciones -->
+                        <div class="g3-subcontrols">
+                            <div class="control-group">
+                                <label for="g3ZoneSelect">Zona:</label>
+                                <select id="g3ZoneSelect" class="select-input">
+                                    <option value="0-4">Zona 1 (Trastes 0–4)</option>
+                                    <option value="4-8" selected>Zona 2 (Trastes 4–8)</option>
+                                    <option value="7-11">Zona 3 (Trastes 7–11)</option>
+                                    <option value="10-15">Zona 4 (Trastes 10–15)</option>
+                                </select>
+                            </div>
+                            <button id="g3AllZonesBtn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">🗺️ Ver 4 Zonas</button>
+                            <button id="shuffleGroup3Btn" type="button" class="btn btn-primary btn-sm">✨ Generar</button>
+                            <button id="playGroup3Btn" type="button" class="btn btn-play btn-sm">▶ Reproducir</button>
+                            <button id="g3LoopBtn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">🔁 Loop</button>
+                            <button id="stopGroup3Btn" type="button" class="btn btn-secondary btn-sm">■ Detener</button>
+                        </div>
+                    </div>
 
-                const sequence = new Tone.Sequence((time, item) => {
-                    synth.triggerAttackRelease(getPlaybackNote(item.note) + '4', rhythm, time);
-                    Tone.Draw.schedule(() => {
-                        highlightNote(item.element);
-                    }, time);
-                }, group3NotesToPlay, rhythm);
+                    <div id="g3Output" class="g3-output"></div>
+                </article>
+            </section>
 
-                sequence.loop = false;
-                sequence.start(0);
+            <div id="infoMessage" class="info-message"></div>
 
-                const totalDuration = group3NotesToPlay.length * Tone.Time(rhythm).toSeconds();
-                Tone.Transport.scheduleOnce(() => {
-                    Tone.Transport.stop();
-                }, totalDuration);
+            <!-- Visualizador de Mástil Principal -->
+            <section id="fretboardSection" class="fretboard-section hidden">
+                <div class="fretboard-header-row">
+                    <h2 id="fretboardTitle" class="fretboard-title">Visualizador de Mástil Interactivo — Guitarra (EADGBE)</h2>
+                    <div id="soundingPitchBadge" class="sounding-pitch-badge" aria-live="polite">
+                        🎵 Toca cualquier nota o acorde para verlo en el mástil
+                    </div>
+                </div>
 
-                Tone.Transport.start();
-            };
+                <div class="color-legend" aria-label="Leyenda de colores">
+                    <span class="legend-item"><span class="legend-swatch root"></span>Raíz / Fundamental</span>
+                    <span class="legend-item"><span class="legend-swatch full"></span>Escala Completa</span>
+                    <span class="legend-item"><span class="legend-swatch g1"></span>Grupo 1</span>
+                    <span class="legend-item"><span class="legend-swatch g2"></span>Grupo 2</span>
+                    <span class="legend-item"><span class="legend-swatch sounding"></span>Altura Sonando</span>
+                </div>
 
-            // INITIALIZATION
-            const init = () => {
-                notesChromatic.forEach(note => { noteSpellings[note.sharp] = note.sharp; });
-                
-                modeSelect.addEventListener('change', e => { currentSelectedPairingIndex = -1; renderApp(e.target.value); });
-                triadVoicingSelect.addEventListener('change', e => {
-                    currentGmcPairings = e.target.value === 'closed' ? closedGmcPairings : openGmcPairings;
-                    if(compressedNotes.length === 6) updateCombinationButtonsAndRenderPairing();
-                });
-                scaleSelect.addEventListener('change', e => renderMajorScale(e.target.value));
-                toggleEnharmonicBtn.addEventListener('click', () => {
-                    const useFlat = enharmonicBtnText.textContent === 'Cambiar a Bemoles';
-                    notesChromatic.forEach(note => { noteSpellings[note.sharp] = useFlat ? note.flat : note.sharp; });
-                    enharmonicBtnText.textContent = useFlat ? 'Cambiar a Sostenidos' : 'Cambiar a Bemoles';
-                    renderAllNotes();
-                });
-                resetBtn.addEventListener('click', () => { currentSelectedPairingIndex = -1; renderApp(modeSelect.value);});
-                noteCountSelect.addEventListener('change', shuffleGroup3);
-                shuffleGroup3Btn.addEventListener('click', shuffleGroup3);
-                playGroup3Btn.addEventListener('click', playGroup3Notes);
-                fretboardControls.addEventListener('change', updateFretboardView);
-                
-                createFretboard('fretboard-container');
-                renderApp(modeSelect.value);
-            };
+                <div class="fretboard-controls-bar">
+                    <div id="fretboardControls" class="toolbar-row">
+                        <label class="radio-pill"><input type="radio" name="fretboardView" value="full" checked> Escala Completa</label>
+                        <label class="radio-pill"><input type="radio" name="fretboardView" value="compressed"> Comprimida (G1+G2)</label>
+                        <label class="radio-pill"><input type="radio" name="fretboardView" value="group1"> Grupo 1</label>
+                        <label class="radio-pill"><input type="radio" name="fretboardView" value="group2"> Grupo 2</label>
+                        <label class="radio-pill"><input type="radio" name="fretboardView" value="group3"> Solo Grupo 3 (Usado)</label>
+                    </div>
 
-            init();
-        });
-    </script>
+                    <div class="control-group">
+                        <label for="fretboardZoneSelect">Zona:</label>
+                        <select id="fretboardZoneSelect" class="select-input">
+                            <option value="all">Todo el mástil (0–15)</option>
+                            <option value="0-4">Posición 1 (Trastes 0–4)</option>
+                            <option value="4-8">Posición 2 (Trastes 4–8)</option>
+                            <option value="7-11">Posición 3 (Trastes 7–11)</option>
+                            <option value="10-15">Posición 4 (Trastes 10–15)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="fretboard-container" class="visualizer-container"></div>
+                <p class="scroll-hint">Haz clic en cualquier traste o cuerda al aire para escuchar su altura exacta. Al reproducir acordes o secuencias, las alturas sonadas se iluminan en vivo.</p>
+            </section>
+        </div>
+
+        <!-- ==================== VISTA 2: ESTUDIO CON REPERTORIO DE JAZZ ==================== -->
+        <section id="jazzRepertoireView" class="jazz-section hidden" aria-label="Estudio interactivo con repertorio de Jazz">
+            <div class="step-card jazz-controls-card">
+                <div class="step-header">
+                    <span class="step-badge">Estudio Aplicado · 140 Temas</span>
+                    <h2 class="step-title">Repertorio Interactivo de Jazz con Enlaces GMC (Tono / Semitono)</h2>
+                </div>
+
+                <div class="toolbar-row jazz-toolbar-row">
+                    <div class="control-group">
+                        <label for="jazzStyleSelect">Estilo:</label>
+                        <select id="jazzStyleSelect" class="select-input select-wide"></select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="jazzTuneSelect">Tema / Estudio:</label>
+                        <select id="jazzTuneSelect" class="select-input select-wide"></select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="jazzComboSelect">Combinación GMC:</label>
+                        <select id="jazzComboSelect" class="select-input select-wide"></select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="jazzZoneSelect">Zona:</label>
+                        <select id="jazzZoneSelect" class="select-input">
+                            <option value="all">Todo el mástil</option>
+                            <option value="0-4">Zona 1 (0–4)</option>
+                            <option value="4-8" selected>Zona 2 (4–8)</option>
+                            <option value="7-11">Zona 3 (7–11)</option>
+                            <option value="10-15">Zona 4 (10–15)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="jazzOctaveSelect">Octava:</label>
+                        <select id="jazzOctaveSelect" class="select-input">
+                            <option value="-1">Grave (−1 Oct)</option>
+                            <option value="0" selected>Media (Normal)</option>
+                            <option value="1">Aguda (+1 Oct)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="toolbar-row jazz-toolbar-row">
+                    <button id="jazzPlayBtn" type="button" class="btn btn-play btn-sm">▶ Reproducir</button>
+                    <button id="jazzStopBtn" type="button" class="btn btn-secondary btn-sm">■ Detener</button>
+                    <button id="jazzLoopBtn" type="button" class="btn btn-secondary btn-sm active-toggle">🔁 Loop: Sí</button>
+                    <button id="jazzMetroBtn" type="button" class="btn btn-secondary btn-sm active-toggle">🥁 Metrónomo: Sí</button>
+                </div>
+
+                <div id="jazzTuneMeta" class="jazz-tune-meta"></div>
+            </div>
+
+            <!-- Cifrado Interactivo (Compases) -->
+            <div class="step-card">
+                <div class="jazz-chart-header">
+                    <h3 class="step-title">Progresión Armónica (2 estructuras GMC por compás · clic para estudiar y escuchar el enlace)</h3>
+                    <div id="jazzBeatIndicator" class="jazz-beat-indicator" aria-label="Indicador de pulso"></div>
+                </div>
+                <div id="jazzChartGrid" class="jazz-chart-grid"></div>
+            </div>
+
+            <!-- Panel GMC Sincronizado en Vivo -->
+            <div class="step-card jazz-live-panel">
+                <div class="jazz-live-header">
+                    <div class="jazz-live-badges">
+                        <h3 id="jazzActiveChordTitle" class="step-title">Compás 1</h3>
+                        <div class="jazz-badge-row">
+                            <span id="jazzActiveScaleBadge" class="system-badge"></span>
+                            <span id="jazzActiveComboBadge" class="step-badge"></span>
+                        </div>
+                    </div>
+                    <button id="jazzOpenExplorerBtn" type="button" class="btn btn-primary btn-sm">🔬 Abrir en Explorador GMC</button>
+                </div>
+                <p id="jazzActiveTip" class="jazz-tip"></p>
+
+                <!-- Panel de Enlace de Voces (Tono / Semitono) -->
+                <div id="jazzVoiceLeadingBox" class="vl-bridge-box"></div>
+
+                <div id="jazzLivePairContainer" class="jazz-pair-grid"></div>
+            </div>
+
+            <!-- Mástil Interactivo del Repertorio -->
+            <div class="step-card">
+                <div class="jazz-fretboard-header">
+                    <h3 class="fretboard-title">Mástil en Tiempo Real</h3>
+                    <div class="control-group">
+                        <label for="jazzFretboardModeSelect">Vista del mástil:</label>
+                        <select id="jazzFretboardModeSelect" class="select-input">
+                            <option value="sounding" selected>🎯 Solo lo que suena</option>
+                            <option value="pair">🧩 Par GMC activo (G1 + G2)</option>
+                            <option value="all">🎸 Ver todas las opciones (Escala)</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="jazz-fretboard-container" class="visualizer-container"></div>
+            </div>
+        </section>
+    </main>
+
+    <script defer src="js/constants.js"></script>
+    <script defer src="js/audio.js"></script>
+    <script defer src="js/chordDiagram.js"></script>
+    <script defer src="js/notation.js"></script>
+    <script defer src="js/fretboard.js"></script>
+    <script defer src="js/jazzData.js"></script>
+    <script defer src="js/jazzRepertoire.js"></script>
+    <script defer src="js/app.js"></script>
 </body>
 </html>
-
-

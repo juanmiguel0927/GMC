@@ -1,0 +1,381 @@
+(function (global) {
+    'use strict';
+
+    const GMC = (global.GMC = global.GMC || {});
+
+    let audioCtx = null;
+    let masterGain = null;
+    let isMuted = false;
+    let volume = 0.75;
+    let bpm = 110;
+    let instrument = 'guitar'; // 'guitar' | 'synth'
+    let onNoteSoundedCallback = null;
+
+    const activeTimers = new Set();
+    const highlightTimers = new WeakMap();
+
+    const ensureAudioContext = () => {
+        if (!audioCtx) {
+            const AudioCtx = global.AudioContext || global.webkitAudioContext;
+            if (!AudioCtx) return null;
+            audioCtx = new AudioCtx();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = isMuted ? 0 : volume;
+            masterGain.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        return audioCtx;
+    };
+
+    const setOnNoteSounded = (cb) => {
+        onNoteSoundedCallback = typeof cb === 'function' ? cb : null;
+    };
+
+    const notifySounded = (payload) => {
+        if (onNoteSoundedCallback) {
+            onNoteSoundedCallback(payload);
+        }
+    };
+
+    const setVolume = (val) => {
+        volume = Math.max(0, Math.min(1, Number(val)));
+        if (masterGain && audioCtx) {
+            masterGain.gain.setTargetAtTime(isMuted ? 0 : volume, audioCtx.currentTime, 0.02);
+        }
+    };
+
+    const setMuted = (muted) => {
+        isMuted = Boolean(muted);
+        if (masterGain && audioCtx) {
+            masterGain.gain.setTargetAtTime(isMuted ? 0 : volume, audioCtx.currentTime, 0.02);
+        }
+    };
+
+    const setBpm = (newBpm) => {
+        bpm = Math.max(40, Math.min(220, parseInt(newBpm, 10) || 110));
+    };
+
+    const setInstrument = (inst) => {
+        instrument = inst === 'synth' ? 'synth' : 'guitar';
+    };
+
+    const getSettings = () => ({ volume, isMuted, bpm, instrument });
+
+    const stopAllSequences = () => {
+        activeTimers.forEach(id => clearTimeout(id));
+        activeTimers.clear();
+    };
+
+    const highlightNote = (element, durationMs = 360) => {
+        if (!element) return;
+        const existingTimer = highlightTimers.get(element);
+        if (existingTimer) {
+            clearTimeout(existingTimer);
+        }
+        element.classList.add('active-note');
+        const timer = setTimeout(() => {
+            element.classList.remove('active-note');
+            highlightTimers.delete(element);
+        }, durationMs);
+        highlightTimers.set(element, timer);
+    };
+
+    const triggerMidiNote = (midi, durationSec = 1.2, delaySec = 0) => {
+        const ctx = ensureAudioContext();
+        if (!ctx || isMuted) return;
+
+        const freq = GMC.theory.midiToFreq(midi);
+        const now = ctx.currentTime + Math.max(0.01, delaySec);
+
+        const noteGain = ctx.createGain();
+        noteGain.connect(masterGain);
+
+        if (instrument === 'guitar') {
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(Math.min(4200, freq * 6.5), now);
+            filter.frequency.exponentialRampToValueAtTime(Math.max(500, freq * 1.8), now + Math.min(durationSec, 1.1));
+            filter.Q.value = 1.2;
+            filter.connect(noteGain);
+
+            const osc1 = ctx.createOscillator();
+            osc1.type = 'triangle';
+            osc1.frequency.setValueAtTime(freq, now);
+
+            const osc2 = ctx.createOscillator();
+            osc2.type = 'sawtooth';
+            osc2.frequency.setValueAtTime(freq, now);
+
+            const osc1Gain = ctx.createGain();
+            osc1Gain.gain.value = 0.68;
+            const osc2Gain = ctx.createGain();
+            osc2Gain.gain.value = 0.24;
+
+            osc1.connect(osc1Gain);
+            osc2.connect(osc2Gain);
+            osc1Gain.connect(filter);
+            osc2Gain.connect(filter);
+
+            noteGain.gain.setValueAtTime(0.0001, now);
+            noteGain.gain.linearRampToValueAtTime(0.42, now + 0.008);
+            noteGain.gain.exponentialRampToValueAtTime(0.14, now + 0.22);
+            noteGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + durationSec + 0.05);
+            osc2.stop(now + durationSec + 0.05);
+        } else {
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(Math.min(3500, freq * 4.5), now);
+            filter.connect(noteGain);
+
+            const osc1 = ctx.createOscillator();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(freq, now);
+
+            const osc2 = ctx.createOscillator();
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(freq * 2, now);
+
+            const osc1Gain = ctx.createGain();
+            osc1Gain.gain.value = 0.72;
+            const osc2Gain = ctx.createGain();
+            osc2Gain.gain.value = 0.14;
+
+            osc1.connect(osc1Gain);
+            osc2.connect(osc2Gain);
+            osc1Gain.connect(filter);
+            osc2Gain.connect(filter);
+
+            noteGain.gain.setValueAtTime(0.0001, now);
+            noteGain.gain.linearRampToValueAtTime(0.35, now + 0.015);
+            noteGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + durationSec + 0.05);
+            osc2.stop(now + durationSec + 0.05);
+        }
+    };
+
+    /**
+     * Plays a single MIDI note, highlights its source element, and notifies the interactive fretboard.
+     */
+    const playAndHighlightMidi = (midi, element, durationSec = 1.1, posMeta = null) => {
+        triggerMidiNote(midi, durationSec, 0);
+        highlightNote(element, 420);
+        notifySounded({
+            midi,
+            string: posMeta && typeof posMeta.string === 'number' ? posMeta.string : -1,
+            fret: posMeta && typeof posMeta.fret === 'number' ? posMeta.fret : -1,
+            durationMs: 750
+        });
+    };
+
+    /**
+     * Plays a chord (array of { midi, string?, fret? } or plain MIDI numbers) with guitar strum.
+     */
+    const playChord = (notesOrMidis, elements = []) => {
+        if (!notesOrMidis || notesOrMidis.length === 0) return;
+        const strumStepSec = instrument === 'guitar' ? 0.036 : 0.012;
+        notesOrMidis.forEach((item, idx) => {
+            const midi = typeof item === 'number' ? item : item.midi;
+            const string = typeof item === 'object' && typeof item.string === 'number' ? item.string : -1;
+            const fret = typeof item === 'object' && typeof item.fret === 'number' ? item.fret : -1;
+
+            triggerMidiNote(midi, 1.65, idx * strumStepSec);
+            const timer = setTimeout(() => {
+                if (elements[idx]) {
+                    highlightNote(elements[idx], 700);
+                }
+                notifySounded({ midi, string, fret, durationMs: 1100 });
+                activeTimers.delete(timer);
+            }, idx * strumStepSec * 1000);
+            activeTimers.add(timer);
+        });
+    };
+
+    /**
+     * Plays an ascending arpeggio synced with BPM and notifies the fretboard on each note.
+     */
+    const playArpeggio = (notesOrMidis, elements = []) => {
+        if (!notesOrMidis || notesOrMidis.length === 0) return;
+        stopAllSequences();
+        const stepMs = (60 / bpm) * 500;
+        notesOrMidis.forEach((item, idx) => {
+            const midi = typeof item === 'number' ? item : item.midi;
+            const string = typeof item === 'object' && typeof item.string === 'number' ? item.string : -1;
+            const fret = typeof item === 'object' && typeof item.fret === 'number' ? item.fret : -1;
+
+            const timer = setTimeout(() => {
+                triggerMidiNote(midi, 1.15, 0);
+                if (elements[idx]) {
+                    highlightNote(elements[idx], Math.max(260, stepMs * 0.85));
+                }
+                notifySounded({ midi, string, fret, durationMs: Math.max(420, stepMs * 1.05) });
+                activeTimers.delete(timer);
+            }, idx * stepMs);
+            activeTimers.add(timer);
+        });
+    };
+
+    const rhythmToMs = (rhythm) => {
+        const quarterMs = (60 / bpm) * 1000;
+        if (rhythm === '1n') return quarterMs * 4;
+        if (rhythm === '2n') return quarterMs * 2;
+        if (rhythm === '4n') return quarterMs;
+        if (rhythm === '8t') return quarterMs / 3;
+        if (rhythm === '16n') return quarterMs / 4;
+        return quarterMs / 2;
+    };
+
+    const playMetronomeClick = (isAccent = false) => {
+        const ctx = ensureAudioContext();
+        if (!ctx || isMuted) return;
+        const now = ctx.currentTime + 0.005;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isAccent ? 1280 : 880, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(isAccent ? 0.22 : 0.12, now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.05);
+    };
+
+    const playBassNote = (midi, durationSec = 0.85, delaySec = 0) => {
+        const ctx = ensureAudioContext();
+        if (!ctx || isMuted) return;
+        const freq = GMC.theory.midiToFreq(midi);
+        const now = ctx.currentTime + Math.max(0.008, delaySec);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(Math.min(720, freq * 4), now);
+        filter.frequency.exponentialRampToValueAtTime(Math.max(180, freq * 1.6), now + durationSec);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(0.45, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + durationSec + 0.04);
+    };
+
+    const playSequence = (items, rhythm = '8n', options = {}) => {
+        if (!items || items.length === 0) return;
+        stopAllSequences();
+
+        const stepMs = rhythmToMs(rhythm);
+        const durationSec = Math.max(0.32, (stepMs / 1000) * 1.45);
+        const { loop = false, onStep = null } = options;
+
+        const runPass = () => {
+            items.forEach((item, idx) => {
+                const timer = setTimeout(() => {
+                    const midi = typeof item.midi === 'number'
+                        ? item.midi
+                        : 60 + GMC.theory.getPitchClass(item.note);
+                    const string = typeof item.string === 'number' ? item.string : -1;
+                    const fret = typeof item.fret === 'number' ? item.fret : -1;
+                    triggerMidiNote(midi, durationSec, 0);
+                    if (item.element) {
+                        highlightNote(item.element, Math.max(200, stepMs * 0.85));
+                    }
+                    notifySounded({ midi, string, fret, durationMs: Math.max(320, stepMs * 0.95) });
+                    if (typeof onStep === 'function') onStep(idx, item);
+                    activeTimers.delete(timer);
+                }, idx * stepMs);
+                activeTimers.add(timer);
+            });
+
+            if (loop) {
+                const loopTimer = setTimeout(() => {
+                    activeTimers.delete(loopTimer);
+                    runPass();
+                }, items.length * stepMs);
+                activeTimers.add(loopTimer);
+            }
+        };
+
+        runPass();
+    };
+
+    const playChordSequence = (chords, rhythm = '2n', options = {}) => {
+        if (!chords || chords.length === 0) return;
+        stopAllSequences();
+
+        const stepMs = rhythmToMs(rhythm);
+        const { loop = false, onStep = null } = options;
+
+        const runPass = () => {
+            chords.forEach((chordObj, idx) => {
+                const timer = setTimeout(() => {
+                    if (chordObj.voicing && chordObj.voicing.notes) {
+                        const strumStepSec = instrument === 'guitar' ? 0.032 : 0.01;
+                        chordObj.voicing.notes.forEach((nObj, nIdx) => {
+                            triggerMidiNote(nObj.midi, Math.max(0.65, (stepMs / 1000) * 0.95), nIdx * strumStepSec);
+                            notifySounded({
+                                midi: nObj.midi,
+                                string: nObj.string,
+                                fret: nObj.fret,
+                                durationMs: Math.max(450, stepMs * 0.88)
+                            });
+                        });
+                    }
+                    if (chordObj.element) {
+                        highlightNote(chordObj.element, Math.max(320, stepMs * 0.85));
+                    }
+                    if (typeof onStep === 'function') onStep(idx, chordObj);
+                    activeTimers.delete(timer);
+                }, idx * stepMs);
+                activeTimers.add(timer);
+            });
+
+            if (loop) {
+                const loopTimer = setTimeout(() => {
+                    activeTimers.delete(loopTimer);
+                    runPass();
+                }, chords.length * stepMs);
+                activeTimers.add(loopTimer);
+            }
+        };
+
+        runPass();
+    };
+
+    GMC.audio = {
+        setOnNoteSounded,
+        setVolume,
+        setMuted,
+        setBpm,
+        setInstrument,
+        getSettings,
+        stopAllSequences,
+        highlightNote,
+        triggerMidiNote,
+        playBassNote,
+        playMetronomeClick,
+        playAndHighlightMidi,
+        playChord,
+        playArpeggio,
+        playSequence,
+        playChordSequence,
+        rhythmToMs
+    };
+})(window);

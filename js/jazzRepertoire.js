@@ -1,0 +1,888 @@
+(function (global) {
+    'use strict';
+
+    const GMC = (global.GMC = global.GMC || {});
+
+    const INVERSION_LABELS = ['Fundamental', '1ra inv.', '2da inv.'];
+    const VOICE_NAMES = ['Grave', 'Media', 'Aguda'];
+
+    const formatIntervalStep = (diff) => {
+        if (diff === 0) return 'Común (0)';
+        const abs = Math.abs(diff);
+        const sign = diff > 0 ? '+' : '−';
+        if (abs === 1) return `${sign}½T`;
+        if (abs === 2) return `${sign}1T`;
+        return `${sign}${abs}st`;
+    };
+
+    const voiceLeadingCost = (fromVoicing, toVoicing) => {
+        const a = fromVoicing.midis || [];
+        const b = toVoicing.midis || [];
+        if (a.length !== 3 || b.length !== 3) return 999;
+
+        let cost = 0;
+        for (let i = 0; i < 3; i++) {
+            const d = Math.abs(b[i] - a[i]);
+            if (d === 0) cost += 0.45;
+            else if (d === 1) cost += 1.0;      // Semitono (ideal)
+            else if (d === 2) cost += 1.55;     // Tono (ideal)
+            else if (d === 3) cost += 9.5;      // Penalizar saltos > 1 tono
+            else cost += 15 + d * 4.2;
+        }
+
+        const fretDelta = Math.abs((toVoicing.avgFret || 0) - (fromVoicing.avgFret || 0));
+        cost += fretDelta * 0.35;
+        return cost;
+    };
+
+    const analyzeVoiceLeading = (fromVoicing, toVoicing, getFromSpelling, getToSpelling) => {
+        const a = fromVoicing.notes || [];
+        const b = toVoicing.notes || [];
+        const voices = [];
+        let maxDiff = 0;
+
+        for (let i = 0; i < Math.min(a.length, b.length, 3); i++) {
+            const diff = b[i].midi - a[i].midi;
+            const abs = Math.abs(diff);
+            if (abs > maxDiff) maxDiff = abs;
+            voices.push({
+                voiceName: VOICE_NAMES[i] || `V${i + 1}`,
+                fromNote: getFromSpelling(a[i].note),
+                toNote: getToSpelling(b[i].note),
+                diff,
+                label: formatIntervalStep(diff),
+                isStepwise: abs <= 2,
+                isCommon: abs === 0
+            });
+        }
+
+        return {
+            voices,
+            maxDiff,
+            allStepwise: maxDiff <= 2
+        };
+    };
+
+    const createController = (deps) => {
+        const {
+            getVoicing,
+            getShowFingering,
+            getLabelDisplayMode,
+            getBpm,
+            setBpmExternal,
+            onOpenInExplorer
+        } = deps;
+
+        const {
+            SCALE_TYPES,
+            CLOSED_GMC_PAIRINGS,
+            OPEN_GMC_PAIRINGS,
+            getActiveTuning
+        } = GMC.constants;
+        const {
+            generateScale,
+            getDefaultSpellingsForScale,
+            getIntervalLabel,
+            findCanonicalNote,
+            applyInversion
+        } = GMC.theory;
+        const {
+            playBassNote,
+            playMetronomeClick,
+            playAndHighlightMidi,
+            playChord,
+            triggerMidiNote
+        } = GMC.audio;
+        const { findGuitarVoicings, createChordDiagramSVG } = GMC.chordDiagram;
+        const { createStaffSVG } = GMC.notation;
+        const { createFretboard, updateFretboard, highlightSoundedNote } = GMC.fretboard;
+
+        const STYLES = (GMC.jazzData && GMC.jazzData.JAZZ_STYLES) || [];
+
+        // DOM Elements
+        const styleSelect = document.getElementById('jazzStyleSelect');
+        const tuneSelect = document.getElementById('jazzTuneSelect');
+        const comboSelect = document.getElementById('jazzComboSelect');
+        const zoneSelect = document.getElementById('jazzZoneSelect');
+        const octaveSelect = document.getElementById('jazzOctaveSelect');
+        const fretboardModeSelect = document.getElementById('jazzFretboardModeSelect');
+        const playBtn = document.getElementById('jazzPlayBtn');
+        const stopBtn = document.getElementById('jazzStopBtn');
+        const loopBtn = document.getElementById('jazzLoopBtn');
+        const metroBtn = document.getElementById('jazzMetroBtn');
+        const openExplorerBtn = document.getElementById('jazzOpenExplorerBtn');
+
+        const tuneMetaEl = document.getElementById('jazzTuneMeta');
+        const chartGridEl = document.getElementById('jazzChartGrid');
+        const beatDotsEl = document.getElementById('jazzBeatIndicator');
+        const activeChordTitleEl = document.getElementById('jazzActiveChordTitle');
+        const activeScaleBadgeEl = document.getElementById('jazzActiveScaleBadge');
+        const activeComboBadgeEl = document.getElementById('jazzActiveComboBadge');
+        const activeTipEl = document.getElementById('jazzActiveTip');
+        const voiceLeadingBoxEl = document.getElementById('jazzVoiceLeadingBox');
+        const livePairContainerEl = document.getElementById('jazzLivePairContainer');
+        const fretboardContainerId = 'jazz-fretboard-container';
+
+        if (!styleSelect || !tuneSelect || !chartGridEl || STYLES.length === 0) return null;
+
+        let currentStyle = STYLES[0];
+        let currentTune = currentStyle.tunes[0];
+        let currentComboMode = '0';      // '0'..'9' exclusive, or 'mix'
+        let currentOctaveShift = 0;      // -1 | 0 | 1
+        let currentFretboardMode = 'sounding'; // 'sounding' | 'pair' | 'all'
+        let solvedChain = [];
+        let activeBarIdx = 0;
+        let activeCardNum = 1;           // 1 (G1), 2 (G2), or 3 (Next Bar G1)
+        let currentBeat = 0;
+        let isPlaying = false;
+        let isLooping = true;
+        let metronomeOn = true;
+        let beatTimer = null;
+        let previewTimers = [];
+
+        const clearPreviewTimers = () => {
+            previewTimers.forEach(t => clearTimeout(t));
+            previewTimers = [];
+        };
+
+        const parseZone = (zoneStr) => {
+            if (!zoneStr || zoneStr === 'all') return null;
+            const parts = zoneStr.split('-').map(Number);
+            return parts.length === 2 ? { min: parts[0], max: parts[1] } : null;
+        };
+
+        const getInversionNotes = (compressed, indices, invIdx, singleVoicing) => {
+            if (singleVoicing === 'open') {
+                if (invIdx === 0) return indices.map(i => compressed[i]);
+                if (invIdx === 1) return applyInversion(indices, '2', 'open').map(i => compressed[i]);
+                return applyInversion(indices, '1', 'open').map(i => compressed[i]);
+            }
+            return applyInversion(indices, String(invIdx), 'closed').map(i => compressed[i]);
+        };
+
+        const collectGroupCandidates = (compressed, pairingIdx, groupKey, voicingMode, zoneRange, octaveShift) => {
+            const modesToRun = voicingMode === 'mixed' ? ['closed', 'open'] : [voicingMode];
+            const cands = [];
+            const seenKeys = new Set();
+
+            modesToRun.forEach(vMode => {
+                const pairing = (vMode === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS)[pairingIdx];
+                const indices = groupKey === 'group1' ? pairing.group1 : pairing.group2;
+
+                [0, 1, 2].forEach(invIdx => {
+                    const orderedNotes = getInversionNotes(compressed, indices, invIdx, vMode);
+                    const voicings = findGuitarVoicings(orderedNotes, vMode, {
+                        zone: zoneRange,
+                        octaveShift
+                    });
+                    voicings.slice(0, 4).forEach(v => {
+                        if (v && v.midis && v.midis.length === 3 && !seenKeys.has(v.key)) {
+                            seenKeys.add(v.key);
+                            cands.push({
+                                invIdx,
+                                inversionLabel: INVERSION_LABELS[invIdx],
+                                voicingType: vMode === 'open' ? 'Abierto' : 'Cerrado',
+                                orderedNotes,
+                                voicing: v
+                            });
+                        }
+                    });
+                });
+            });
+
+            return cands;
+        };
+
+        const solveVoiceLeadingChain = () => {
+            const voicingMode = getVoicing();
+            const zoneRange = parseZone(zoneSelect.value);
+            const octaveShift = currentOctaveShift;
+            const isMix = currentComboMode === 'mix';
+            const exclusiveIdx = isMix ? 0 : Math.max(0, Math.min(9, parseInt(currentComboMode, 10) || 0));
+            const candidateIndices = isMix ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [exclusiveIdx];
+
+            const chain = [];
+
+            currentTune.bars.forEach((bar, barIdx) => {
+                const fullScale = generateScale(bar.root, bar.scaleType);
+                const compressed = fullScale.slice(1);
+                const { spellings } = getDefaultSpellingsForScale(bar.root, bar.scaleType);
+                const getSpelling = (n) => spellings[findCanonicalNote(n)] || n;
+
+                let bestEntry = null;
+                let bestScore = Infinity;
+                const prevBar = barIdx > 0 ? chain[barIdx - 1] : null;
+
+                candidateIndices.forEach(pIdx => {
+                    const pairing = CLOSED_GMC_PAIRINGS[pIdx];
+                    const g1Cands = collectGroupCandidates(compressed, pIdx, 'group1', voicingMode, zoneRange, octaveShift);
+                    const g2Cands = collectGroupCandidates(compressed, pIdx, 'group2', voicingMode, zoneRange, octaveShift);
+                    if (g1Cands.length === 0 || g2Cands.length === 0) return;
+
+                    let chosenG1 = g1Cands[0];
+                    let linkFromPrevCost = 0;
+
+                    if (prevBar) {
+                        let minLink = Infinity;
+                        g1Cands.forEach(c1 => {
+                            const cost = voiceLeadingCost(prevBar.g2.voicing, c1.voicing);
+                            if (cost < minLink) {
+                                minLink = cost;
+                                chosenG1 = c1;
+                            }
+                        });
+                        linkFromPrevCost = minLink;
+                    } else {
+                        let minInit = Infinity;
+                        g1Cands.forEach(c1 => {
+                            g2Cands.forEach(c2 => {
+                                const c = voiceLeadingCost(c1.voicing, c2.voicing) + (c1.voicing.score || 0) * 0.12;
+                                if (c < minInit) {
+                                    minInit = c;
+                                    chosenG1 = c1;
+                                }
+                            });
+                        });
+                    }
+
+                    let chosenG2 = g2Cands[0];
+                    let internalCost = Infinity;
+                    g2Cands.forEach(c2 => {
+                        let cost = voiceLeadingCost(chosenG1.voicing, c2.voicing);
+                        // In mixed voicing mode, give tiny variety bonus when combining Cerrado + Abierto
+                        if (voicingMode === 'mixed' && c2.voicingType !== chosenG1.voicingType) {
+                            cost -= 0.35;
+                        }
+                        if (cost < internalCost) {
+                            internalCost = cost;
+                            chosenG2 = c2;
+                        }
+                    });
+
+                    let totalScore = linkFromPrevCost * 1.35 + internalCost;
+                    if (isMix && prevBar && pIdx !== prevBar.pairingIdx) {
+                        totalScore -= 0.55;
+                    }
+
+                    if (totalScore < bestScore) {
+                        bestScore = totalScore;
+                        bestEntry = {
+                            bar,
+                            barIdx,
+                            fullScale,
+                            compressed,
+                            getSpelling,
+                            pairingIdx: pIdx,
+                            pairing,
+                            g1: chosenG1,
+                            g2: chosenG2
+                        };
+                    }
+                });
+
+                if (bestEntry) {
+                    bestEntry.internalVL = analyzeVoiceLeading(
+                        bestEntry.g1.voicing,
+                        bestEntry.g2.voicing,
+                        bestEntry.getSpelling,
+                        bestEntry.getSpelling
+                    );
+                    chain.push(bestEntry);
+                }
+            });
+
+            chain.forEach((entry, idx) => {
+                const nextEntry = chain[(idx + 1) % chain.length];
+                entry.nextEntry = nextEntry;
+                entry.nextVL = analyzeVoiceLeading(
+                    entry.g2.voicing,
+                    nextEntry.g1.voicing,
+                    entry.getSpelling,
+                    nextEntry.getSpelling
+                );
+            });
+
+            solvedChain = chain;
+        };
+
+        const populateSelectors = () => {
+            styleSelect.innerHTML = '';
+            STYLES.forEach(st => {
+                const opt = document.createElement('option');
+                opt.value = st.id;
+                opt.textContent = `${st.name} (${st.tunes.length})`;
+                styleSelect.appendChild(opt);
+            });
+
+            comboSelect.innerHTML = '';
+            CLOSED_GMC_PAIRINGS.forEach((p, idx) => {
+                const opt = document.createElement('option');
+                opt.value = String(idx);
+                opt.textContent = `Exclusiva #${idx + 1}: ${p.family1} / ${p.family2}`;
+                comboSelect.appendChild(opt);
+            });
+            const mixOpt = document.createElement('option');
+            mixOpt.value = 'mix';
+            mixOpt.textContent = '✨ Combinada (Todas — Enlace Óptimo ≤ 1T)';
+            comboSelect.appendChild(mixOpt);
+            comboSelect.value = currentComboMode;
+        };
+
+        const populateTunesForStyle = (styleObj) => {
+            tuneSelect.innerHTML = '';
+            styleObj.tunes.forEach((tune, idx) => {
+                const opt = document.createElement('option');
+                opt.value = tune.id;
+                opt.textContent = `${String(idx + 1).padStart(2, '0')}. ${tune.title}`;
+                tuneSelect.appendChild(opt);
+            });
+        };
+
+        const renderBeatDots = (beatNum = 0) => {
+            if (!beatDotsEl) return;
+            beatDotsEl.innerHTML = '';
+            for (let b = 1; b <= 4; b++) {
+                const dot = document.createElement('span');
+                const groupTag = b <= 2 ? 'g1-beat' : 'g2-beat';
+                dot.className = `beat-dot ${groupTag} ${b === beatNum ? 'is-active' : ''} ${b === 1 ? 'is-downbeat' : ''}`;
+                dot.textContent = String(b);
+                beatDotsEl.appendChild(dot);
+            }
+        };
+
+        const renderChart = () => {
+            chartGridEl.innerHTML = '';
+            solvedChain.forEach((entry, idx) => {
+                const bar = entry.bar;
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = `jazz-bar-card ${idx === activeBarIdx ? 'is-active' : ''}`;
+                card.dataset.barIdx = String(idx);
+
+                const scaleDef = SCALE_TYPES[bar.scaleType] || SCALE_TYPES.id01;
+                const vlOk = entry.nextVL && entry.nextVL.allStepwise;
+                const vlTag = vlOk ? '≤1T ✓' : `Δ${entry.nextVL ? entry.nextVL.maxDiff : '?'}st`;
+
+                card.innerHTML = `
+                    <span class="jazz-bar-num">C.${idx + 1} · #${entry.pairingIdx + 1}</span>
+                    <span class="jazz-bar-symbol">${bar.symbol}</span>
+                    <span class="jazz-bar-mode">${scaleDef.name}</span>
+                    <span class="jazz-bar-vl ${vlOk ? 'is-stepwise' : ''}">${vlTag}</span>
+                `;
+
+                card.addEventListener('click', () => {
+                    activeBarIdx = idx;
+                    activeCardNum = 1;
+                    currentBeat = 0;
+                    renderActiveBar(true);
+                });
+
+                chartGridEl.appendChild(card);
+            });
+        };
+
+        const updateChartHighlight = () => {
+            chartGridEl.querySelectorAll('.jazz-bar-card').forEach((el, idx) => {
+                el.classList.toggle('is-active', idx === activeBarIdx);
+            });
+        };
+
+        const voicingToExactPositions = (voicingObj, groupClass) => {
+            const fingerMap = voicingObj.fingerMap || {};
+            return (voicingObj.notes || [])
+                .filter(n => n.string >= 0 && n.fret >= 0)
+                .map(n => ({
+                    string: n.string,
+                    fret: n.fret,
+                    note: n.note,
+                    group: groupClass,
+                    finger: fingerMap[`${n.string}:${n.fret}`] || (n.fret === 0 ? '0' : null)
+                }));
+        };
+
+        const syncJazzFretboard = (entry, cardNum = activeCardNum) => {
+            if (!entry) return;
+            const { bar, fullScale, getSpelling, g1, g2, nextEntry } = entry;
+            const showFingering = getShowFingering();
+            const labelMode = getLabelDisplayMode();
+
+            const getLabelFor = (targetEntry) => (n) => {
+                if (labelMode === 'intervals') {
+                    return getIntervalLabel(n, targetEntry.bar.root, targetEntry.bar.scaleType) || targetEntry.getSpelling(n);
+                }
+                return targetEntry.getSpelling(n);
+            };
+
+            if (currentFretboardMode === 'sounding') {
+                // Show ONLY the exact 3 frets currently sounding (Card 1, Card 2, or Card 3)!
+                let targetVoicing = g1.voicing;
+                let groupKey = 'group1';
+                let targetEntry = entry;
+                if (cardNum === 2) {
+                    targetVoicing = g2.voicing;
+                    groupKey = 'group2';
+                } else if (cardNum === 3 && nextEntry) {
+                    targetVoicing = nextEntry.g1.voicing;
+                    groupKey = 'group1';
+                    targetEntry = nextEntry;
+                }
+                const exactPositions = voicingToExactPositions(targetVoicing, groupKey);
+                updateFretboard(fretboardContainerId, {
+                    rootNote: null,
+                    scaleNotes: exactPositions.map(p => p.note),
+                    getLabel: getLabelFor(targetEntry),
+                    zone: 'all',
+                    exactPositions,
+                    showFingering
+                });
+            } else if (currentFretboardMode === 'pair') {
+                // Show exact frets of G1 + G2 of active bar only
+                const exactPositions = [
+                    ...voicingToExactPositions(g1.voicing, 'group1'),
+                    ...voicingToExactPositions(g2.voicing, 'group2')
+                ];
+                updateFretboard(fretboardContainerId, {
+                    rootNote: null,
+                    scaleNotes: exactPositions.map(p => p.note),
+                    getLabel: getLabelFor(entry),
+                    zone: 'all',
+                    exactPositions,
+                    showFingering
+                });
+            } else {
+                // 'all': show all scale / GMC options across the fretboard
+                updateFretboard(fretboardContainerId, {
+                    rootNote: bar.root,
+                    scaleNotes: fullScale,
+                    getLabel: getLabelFor(entry),
+                    group1Notes: g1.orderedNotes,
+                    group2Notes: g2.orderedNotes,
+                    zone: zoneSelect.value,
+                    showFingering
+                });
+            }
+        };
+
+        const highlightActiveCard = (cardNum) => {
+            activeCardNum = cardNum;
+            livePairContainerEl.querySelectorAll('.jazz-pair-card').forEach(el => {
+                el.classList.toggle('is-sounding-group', Number(el.dataset.groupNum) === cardNum);
+            });
+            const entry = solvedChain[activeBarIdx];
+            if (entry) {
+                syncJazzFretboard(entry, cardNum);
+            }
+        };
+
+        const renderVoiceLeadingRow = (title, vlObj) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'vl-bridge-col';
+
+            const statusCls = vlObj.allStepwise ? 'vl-status-ok' : 'vl-status-jump';
+            const statusText = vlObj.allStepwise ? 'Enlace Tono/Semitono ✓' : `Enlace suave (máx ${vlObj.maxDiff}st)`;
+
+            const head = document.createElement('div');
+            head.className = 'vl-bridge-head';
+            head.innerHTML = `<span>${title}</span><span class="vl-status-pill ${statusCls}">${statusText}</span>`;
+            wrap.appendChild(head);
+
+            const voicesList = document.createElement('div');
+            voicesList.className = 'vl-voices-list';
+            vlObj.voices.forEach(v => {
+                const item = document.createElement('div');
+                item.className = `vl-voice-pill ${v.isCommon ? 'vl-common' : (v.isStepwise ? 'vl-step' : 'vl-jump')}`;
+                item.innerHTML = `
+                    <span class="vl-vname">${v.voiceName}:</span>
+                    <strong>${v.fromNote} → ${v.toNote}</strong>
+                    <span class="vl-vdelta">${v.label}</span>
+                `;
+                voicesList.appendChild(item);
+            });
+            wrap.appendChild(voicesList);
+            return wrap;
+        };
+
+        const playVoiceLeadingTransition = (entry) => {
+            clearPreviewTimers();
+            const nextEntry = entry.nextEntry;
+            const stepMs = Math.max(540, (60 / getBpm()) * 1000 * 1.35);
+
+            // Triad 1: Current G1 (Card 1)
+            highlightActiveCard(1);
+            playBassNote(entry.bar.bassMidi, 1.0);
+            playChord(entry.g1.voicing.notes);
+            entry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+
+            // Triad 2: Current G2 (Card 2)
+            const t1 = setTimeout(() => {
+                highlightActiveCard(2);
+                playChord(entry.g2.voicing.notes);
+                entry.g2.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+            }, stepMs);
+
+            // Triad 3: Next bar G1 (Card 3 — now visibly displayed!)
+            const t2 = setTimeout(() => {
+                if (nextEntry) {
+                    highlightActiveCard(3);
+                    playBassNote(nextEntry.bar.bassMidi, 1.1);
+                    playChord(nextEntry.g1.voicing.notes);
+                    nextEntry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+                }
+            }, stepMs * 2);
+
+            previewTimers.push(t1, t2);
+        };
+
+        const renderActiveBar = (playPreview = false) => {
+            updateChartHighlight();
+            const entry = solvedChain[activeBarIdx];
+            if (!entry) return;
+
+            const { bar, getSpelling, pairingIdx, pairing, g1, g2, internalVL, nextVL, nextEntry } = entry;
+            const scaleDef = SCALE_TYPES[bar.scaleType] || SCALE_TYPES.id01;
+            const showFingering = getShowFingering();
+            const labelMode = getLabelDisplayMode();
+            const tuning = getActiveTuning();
+
+            const makeLabelFn = (targetEntry) => (n) => {
+                if (labelMode === 'intervals') {
+                    return getIntervalLabel(n, targetEntry.bar.root, targetEntry.bar.scaleType) || targetEntry.getSpelling(n);
+                }
+                return targetEntry.getSpelling(n);
+            };
+
+            activeChordTitleEl.textContent = `Compás ${activeBarIdx + 1}: ${bar.symbol}`;
+            activeScaleBadgeEl.textContent = `${getSpelling(bar.root)} ${scaleDef.name} (${scaleDef.system} · ID ${scaleDef.id})`;
+            if (activeComboBadgeEl) {
+                const modeTag = currentComboMode === 'mix' ? 'Combinada' : 'Exclusiva';
+                activeComboBadgeEl.textContent = `GMC #${pairingIdx + 1} (${modeTag}): ${pairing.family1} / ${pairing.family2}`;
+            }
+            activeTipEl.textContent = bar.tip;
+
+            if (voiceLeadingBoxEl) {
+                voiceLeadingBoxEl.innerHTML = '';
+                const vlGrid = document.createElement('div');
+                vlGrid.className = 'vl-bridge-grid';
+                vlGrid.appendChild(renderVoiceLeadingRow(`1 → 2 (Interno): ${bar.symbol} G1 → G2`, internalVL));
+                vlGrid.appendChild(renderVoiceLeadingRow(`2 → 3 (Enlace): ${bar.symbol} G2 → ${nextEntry.bar.symbol} G1`, nextVL));
+                voiceLeadingBoxEl.appendChild(vlGrid);
+
+                const auditionBtn = document.createElement('button');
+                auditionBtn.type = 'button';
+                auditionBtn.className = 'btn btn-secondary btn-sm vl-audition-btn';
+                auditionBtn.textContent = `♫ Escuchar las 3 tríadas enlazadas: ${bar.symbol} (G1 → G2) → ${nextEntry.bar.symbol} (G1)`;
+                auditionBtn.addEventListener('click', () => playVoiceLeadingTransition(entry));
+                voiceLeadingBoxEl.appendChild(auditionBtn);
+            }
+
+            livePairContainerEl.innerHTML = '';
+
+            const buildTriadCard = ({ cardNum, title, subtitle, groupKey, solvedGroup, targetEntry }) => {
+                const box = document.createElement('div');
+                box.className = `jazz-pair-card ${cardNum === 3 ? 'jazz-next-card' : ''} ${activeCardNum === cardNum ? 'is-sounding-group' : ''}`;
+                box.dataset.groupNum = String(cardNum);
+
+                const header = document.createElement('div');
+                header.className = 'jazz-pair-header';
+                const notesStr = solvedGroup.orderedNotes.map(targetEntry.getSpelling).join(' – ');
+                const dotCls = cardNum === 3 ? 'g3' : (groupKey === 'group1' ? 'g1' : 'g2');
+                header.innerHTML = `
+                    <span class="jazz-pair-title">
+                        <span class="group-dot ${dotCls}"></span>
+                        ${title}
+                    </span>
+                `;
+
+                const playPairBtn = document.createElement('button');
+                playPairBtn.type = 'button';
+                playPairBtn.className = 'btn btn-play btn-sm';
+                playPairBtn.textContent = '♫ Probar';
+                playPairBtn.addEventListener('click', () => {
+                    clearPreviewTimers();
+                    highlightActiveCard(cardNum);
+                    playBassNote(targetEntry.bar.bassMidi, 0.9);
+                    playChord(solvedGroup.voicing.notes);
+                    solvedGroup.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: 900 }));
+                });
+                header.appendChild(playPairBtn);
+                box.appendChild(header);
+
+                const subEl = document.createElement('div');
+                subEl.className = 'jazz-pair-sub';
+                subEl.textContent = `${solvedGroup.inversionLabel} · ${solvedGroup.voicingType} (${notesStr})`;
+                box.appendChild(subEl);
+
+                const visuals = document.createElement('div');
+                visuals.className = 'jazz-pair-visuals';
+                visuals.appendChild(createChordDiagramSVG(solvedGroup.voicing, {
+                    groupClass: cardNum === 3 ? 'jazz' : groupKey,
+                    getLabel: makeLabelFn(targetEntry),
+                    showFingering,
+                    onNoteClick: (noteInfo, el) => {
+                        highlightActiveCard(cardNum);
+                        playAndHighlightMidi(noteInfo.midi, el, 1.0, noteInfo);
+                        highlightSoundedNote(fretboardContainerId, { ...noteInfo, durationMs: 850 });
+                    }
+                }));
+                visuals.appendChild(createStaffSVG(solvedGroup.voicing.notes, {
+                    groupClass: groupKey,
+                    getNoteSpelling: targetEntry.getSpelling,
+                    onNoteClick: (noteInfo, el) => {
+                        highlightActiveCard(cardNum);
+                        playAndHighlightMidi(noteInfo.midi, el, 1.0, noteInfo);
+                        highlightSoundedNote(fretboardContainerId, { ...noteInfo, durationMs: 850 });
+                    }
+                }));
+                box.appendChild(visuals);
+
+                const footer = document.createElement('div');
+                footer.className = 'jazz-pair-footer';
+                footer.textContent = `${tuning.shortName} · Traste ${Math.max(1, solvedGroup.voicing.minFret || 1)} · ${subtitle}`;
+                box.appendChild(footer);
+
+                return box;
+            };
+
+            // Render ALL 3 visible triads: 1) G1 active, 2) G2 active, 3) Next chord G1 resolution!
+            livePairContainerEl.appendChild(buildTriadCard({
+                cardNum: 1,
+                title: `1. ${bar.symbol} · G1 (${pairing.family1})`,
+                subtitle: 'Pulsos 1–2',
+                groupKey: 'group1',
+                solvedGroup: g1,
+                targetEntry: entry
+            }));
+
+            livePairContainerEl.appendChild(buildTriadCard({
+                cardNum: 2,
+                title: `2. ${bar.symbol} · G2 (${pairing.family2})`,
+                subtitle: 'Pulsos 3–4',
+                groupKey: 'group2',
+                solvedGroup: g2,
+                targetEntry: entry
+            }));
+
+            livePairContainerEl.appendChild(buildTriadCard({
+                cardNum: 3,
+                title: `3. → ${nextEntry.bar.symbol} · G1 (${nextEntry.pairing.family1})`,
+                subtitle: `Enlace compás ${nextEntry.barIdx + 1}`,
+                groupKey: 'group1',
+                solvedGroup: nextEntry.g1,
+                targetEntry: nextEntry
+            }));
+
+            syncJazzFretboard(entry, activeCardNum);
+
+            if (playPreview) {
+                playVoiceLeadingTransition(entry);
+            }
+        };
+
+        const stopPlayback = () => {
+            isPlaying = false;
+            clearPreviewTimers();
+            if (beatTimer) {
+                clearTimeout(beatTimer);
+                beatTimer = null;
+            }
+            if (playBtn) {
+                playBtn.textContent = '▶ Reproducir';
+                playBtn.classList.remove('active-toggle');
+            }
+            renderBeatDots(0);
+        };
+
+        const tickBeat = () => {
+            if (!isPlaying) return;
+            const entry = solvedChain[activeBarIdx];
+            if (!entry) {
+                stopPlayback();
+                return;
+            }
+
+            const { bar, g1, g2, nextEntry } = entry;
+            const beatInBar = (currentBeat % bar.beats) + 1;
+            const bpm = getBpm();
+            const quarterMs = (60 / bpm) * 1000;
+
+            if (beatInBar === 1) {
+                activeCardNum = 1;
+                renderActiveBar(false);
+            }
+            renderBeatDots(beatInBar);
+
+            if (metronomeOn) {
+                playMetronomeClick(beatInBar === 1);
+            }
+
+            if (beatInBar === 1) {
+                highlightActiveCard(1);
+                playBassNote(bar.bassMidi, (quarterMs / 1000) * 1.85);
+                g1.voicing.notes.forEach((n, i) => {
+                    triggerMidiNote(n.midi, (quarterMs / 1000) * 1.75, i * 0.024);
+                    highlightSoundedNote(fretboardContainerId, { ...n, durationMs: quarterMs * 1.7 });
+                });
+            } else if (beatInBar === 2 && currentTune.feel === 'swing') {
+                playBassNote(bar.bassMidi + 4, (quarterMs / 1000) * 0.9);
+            } else if (beatInBar === 3) {
+                highlightActiveCard(2);
+                playBassNote(bar.bassMidi + 7, (quarterMs / 1000) * 1.7);
+                const offsetSec = currentTune.feel === 'bossa' ? (quarterMs / 1000) * 0.25 : 0;
+                g2.voicing.notes.forEach((n, i) => {
+                    triggerMidiNote(n.midi, (quarterMs / 1000) * 1.7, offsetSec + i * 0.024);
+                    highlightSoundedNote(fretboardContainerId, { ...n, durationMs: quarterMs * 1.7 });
+                });
+            } else if (beatInBar === 4 && (currentTune.feel === 'swing' || currentTune.feel === 'bossa')) {
+                const approachMidi = nextEntry ? nextEntry.bar.bassMidi - 1 : bar.bassMidi + 5;
+                playBassNote(approachMidi, (quarterMs / 1000) * 0.85);
+            }
+
+            currentBeat++;
+            if (currentBeat >= bar.beats) {
+                currentBeat = 0;
+                activeBarIdx++;
+                if (activeBarIdx >= solvedChain.length) {
+                    if (isLooping) {
+                        activeBarIdx = 0;
+                    } else {
+                        activeBarIdx = 0;
+                        beatTimer = setTimeout(stopPlayback, quarterMs);
+                        return;
+                    }
+                }
+            }
+
+            beatTimer = setTimeout(tickBeat, quarterMs);
+        };
+
+        const startPlayback = () => {
+            if (isPlaying) {
+                stopPlayback();
+                return;
+            }
+            clearPreviewTimers();
+            isPlaying = true;
+            currentBeat = 0;
+            playBtn.textContent = '⏸ Pausar';
+            playBtn.classList.add('active-toggle');
+            tickBeat();
+        };
+
+        const recomputeAndRender = () => {
+            solveVoiceLeadingChain();
+            const stepwiseCount = solvedChain.filter(e => e.nextVL && e.nextVL.allStepwise).length;
+            if (tuneMetaEl) {
+                const comboLabel = currentComboMode === 'mix'
+                    ? 'Todas combinadas (Enlace Óptimo)'
+                    : `Exclusiva #${parseInt(currentComboMode, 10) + 1}`;
+                const octLabel = currentOctaveShift === -1 ? 'Grave (-1 Oct)' : (currentOctaveShift === 1 ? 'Aguda (+1 Oct)' : 'Media');
+                tuneMetaEl.innerHTML = `
+                    <span class="jazz-style-pill">${currentStyle.shortName}</span>
+                    <span class="jazz-key-pill">${currentTune.keyLabel}</span>
+                    <span class="jazz-bpm-pill">${currentTune.defaultBpm} BPM</span>
+                    <span class="jazz-key-pill">GMC: ${comboLabel}</span>
+                    <span class="jazz-key-pill">Octava: ${octLabel}</span>
+                    <span class="jazz-bpm-pill">Enlaces ≤ 1 tono: ${stepwiseCount}/${solvedChain.length}</span>
+                    <p class="jazz-tune-desc">${currentTune.description}</p>
+                `;
+            }
+            renderChart();
+            renderActiveBar(false);
+        };
+
+        const loadTune = (tuneId, updateBpm = true) => {
+            stopPlayback();
+            currentTune = currentStyle.tunes.find(t => t.id === tuneId) || currentStyle.tunes[0];
+            activeBarIdx = 0;
+            activeCardNum = 1;
+            currentBeat = 0;
+            if (updateBpm && typeof setBpmExternal === 'function') {
+                setBpmExternal(currentTune.defaultBpm);
+            }
+            recomputeAndRender();
+            renderBeatDots(0);
+        };
+
+        const loadStyle = (styleId, updateBpm = true) => {
+            stopPlayback();
+            currentStyle = STYLES.find(s => s.id === styleId) || STYLES[0];
+            populateTunesForStyle(currentStyle);
+            loadTune(currentStyle.tunes[0].id, updateBpm);
+        };
+
+        const rebuildFretboard = () => {
+            createFretboard(fretboardContainerId, 15, (midi, el, posMeta) => {
+                playAndHighlightMidi(midi, el, 1.05, posMeta);
+                highlightSoundedNote(fretboardContainerId, { midi, ...posMeta, durationMs: 750 });
+            });
+            recomputeAndRender();
+        };
+
+        // Wire events
+        populateSelectors();
+        populateTunesForStyle(currentStyle);
+        rebuildFretboard();
+
+        styleSelect.addEventListener('change', (e) => loadStyle(e.target.value, true));
+        tuneSelect.addEventListener('change', (e) => loadTune(e.target.value, true));
+        comboSelect.addEventListener('change', (e) => {
+            currentComboMode = e.target.value;
+            recomputeAndRender();
+        });
+        zoneSelect.addEventListener('change', () => recomputeAndRender());
+        if (octaveSelect) {
+            octaveSelect.addEventListener('change', (e) => {
+                currentOctaveShift = parseInt(e.target.value, 10) || 0;
+                recomputeAndRender();
+            });
+        }
+        if (fretboardModeSelect) {
+            fretboardModeSelect.addEventListener('change', (e) => {
+                currentFretboardMode = e.target.value;
+                const entry = solvedChain[activeBarIdx];
+                if (entry) syncJazzFretboard(entry, activeCardNum);
+            });
+        }
+
+        playBtn.addEventListener('click', startPlayback);
+        stopBtn.addEventListener('click', () => {
+            stopPlayback();
+            activeBarIdx = 0;
+            activeCardNum = 1;
+            renderActiveBar(false);
+        });
+        loopBtn.addEventListener('click', () => {
+            isLooping = !isLooping;
+            loopBtn.classList.toggle('active-toggle', isLooping);
+            loopBtn.textContent = isLooping ? '🔁 Loop: Sí' : '🔁 Loop: No';
+        });
+        metroBtn.addEventListener('click', () => {
+            metronomeOn = !metronomeOn;
+            metroBtn.classList.toggle('active-toggle', metronomeOn);
+            metroBtn.textContent = metronomeOn ? '🥁 Metrónomo: Sí' : '🥁 Metrónomo: No';
+        });
+        openExplorerBtn.addEventListener('click', () => {
+            const entry = solvedChain[activeBarIdx];
+            if (entry && typeof onOpenInExplorer === 'function') {
+                stopPlayback();
+                onOpenInExplorer({
+                    root: entry.bar.root,
+                    scaleType: entry.bar.scaleType,
+                    pairingIdx: entry.pairingIdx
+                });
+            }
+        });
+
+        loadStyle(STYLES[0].id, false);
+
+        return {
+            refresh: () => recomputeAndRender(),
+            rebuildFretboard,
+            stop: stopPlayback
+        };
+    };
+
+    GMC.jazzRepertoire = {
+        createController
+    };
+})(window);
