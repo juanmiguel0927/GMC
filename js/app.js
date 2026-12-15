@@ -77,6 +77,9 @@
         const visualDisplaySelect = document.getElementById('visualDisplaySelect');
         const positionsViewSelect = document.getElementById('positionsViewSelect');
         const fingeringToggleBtn = document.getElementById('fingeringToggleBtn');
+        const playStyleSelect = document.getElementById('playStyleSelect');
+        const arpPatternGroup = document.getElementById('arpPatternGroup');
+        const arpPatternSelect = document.getElementById('arpPatternSelect');
         const instrumentSelect = document.getElementById('instrumentSelect');
         const bpmSlider = document.getElementById('bpmSlider');
         const bpmValue = document.getElementById('bpmValue');
@@ -149,6 +152,9 @@
         let visualDisplayMode = 'both'; // 'both' | 'diagram' | 'staff' | 'none'
         let positionsViewMode = 'single'; // 'single' | 'all'
         let showFingering = false;
+        let playStyleMode = 'plaque'; // 'plaque' | 'arpeggio' | 'combined'
+        let arpPatternMode = '123';   // '123'|'132'|'213'|'231'|'312'|'321'|'mix'
+        let explorerArpCounter = 0;
         let currentTheme = 'light'; // Light mode default!
         let noteSpellings = {};
         let usingFlatsGlobally = false;
@@ -256,6 +262,8 @@
                     visualDisplay: visualDisplaySelect ? visualDisplaySelect.value : 'both',
                     positionsView: positionsViewSelect.value,
                     showFingering,
+                    playStyle: playStyleSelect ? playStyleSelect.value : 'plaque',
+                    arpPattern: arpPatternSelect ? arpPatternSelect.value : '123',
                     instrument: instrumentSelect.value,
                     bpm: parseInt(bpmSlider.value, 10),
                     zone: fretboardZoneSelect.value,
@@ -850,7 +858,10 @@
 
             playArpBtn.addEventListener('click', () => {
                 const voicingObj = playableVoicings[activeVoicingIdx];
-                playArpeggio(voicingObj.notes, noteButtons);
+                playArpeggio(voicingObj.notes, noteButtons, {
+                    pattern: arpPatternMode,
+                    stepIdx: explorerArpCounter++
+                });
             });
 
             renderVoicingVisuals();
@@ -1376,7 +1387,11 @@
 
         const playGroup3 = () => {
             if (g3Mode === 'harmonic') {
-                playChordSequence(g3GeneratedHarmonic, g3HarmonicRhythmSelect.value, { loop: g3Loop });
+                playChordSequence(g3GeneratedHarmonic, g3HarmonicRhythmSelect.value, {
+                    loop: g3Loop,
+                    playStyle: playStyleMode,
+                    arpPattern: arpPatternMode
+                });
             } else {
                 playSequence(g3GeneratedMelodic, rhythmSelect.value, { loop: g3Loop });
             }
@@ -1477,6 +1492,8 @@
                 if (saved.visualDisplay && visualDisplaySelect) visualDisplaySelect.value = saved.visualDisplay;
                 if (saved.positionsView) positionsViewSelect.value = saved.positionsView;
                 if (typeof saved.showFingering === 'boolean') showFingering = saved.showFingering;
+                if (saved.playStyle && playStyleSelect) playStyleSelect.value = saved.playStyle;
+                if (saved.arpPattern && arpPatternSelect) arpPatternSelect.value = saved.arpPattern;
                 if (saved.instrument) instrumentSelect.value = saved.instrument;
                 if (saved.bpm) bpmSlider.value = String(saved.bpm);
                 if (saved.zone) fretboardZoneSelect.value = saved.zone;
@@ -1493,6 +1510,11 @@
             labelDisplayMode = labelDisplaySelect.value;
             visualDisplayMode = visualDisplaySelect ? visualDisplaySelect.value : 'both';
             positionsViewMode = positionsViewSelect.value;
+            playStyleMode = playStyleSelect ? playStyleSelect.value : 'plaque';
+            arpPatternMode = arpPatternSelect ? arpPatternSelect.value : '123';
+            if (arpPatternGroup) {
+                arpPatternGroup.classList.toggle('hidden', playStyleMode === 'plaque');
+            }
             updateFingeringButtonUI();
             setInstrument(instrumentSelect.value);
             setBpm(bpmSlider.value);
@@ -1579,6 +1601,25 @@
                 if (jazzController) jazzController.refresh();
                 saveSettings();
             });
+
+            if (playStyleSelect) {
+                playStyleSelect.addEventListener('change', (e) => {
+                    playStyleMode = e.target.value;
+                    if (arpPatternGroup) {
+                        arpPatternGroup.classList.toggle('hidden', playStyleMode === 'plaque');
+                    }
+                    if (jazzController) jazzController.refresh();
+                    saveSettings();
+                });
+            }
+
+            if (arpPatternSelect) {
+                arpPatternSelect.addEventListener('change', (e) => {
+                    arpPatternMode = e.target.value;
+                    if (jazzController) jazzController.refresh();
+                    saveSettings();
+                });
+            }
 
             instrumentSelect.addEventListener('change', (e) => {
                 setInstrument(e.target.value);
@@ -1696,6 +1737,8 @@
                     getShowFingering: () => showFingering,
                     getLabelDisplayMode: () => labelDisplayMode,
                     getVisualDisplayMode: () => visualDisplayMode,
+                    getPlayStyle: () => playStyleMode,
+                    getArpPattern: () => arpPatternMode,
                     getBpm: () => parseInt(bpmSlider.value, 10) || 110,
                     setBpmExternal: (newBpm) => {
                         bpmSlider.value = String(newBpm);

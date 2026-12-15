@@ -69,6 +69,8 @@
             getShowFingering,
             getLabelDisplayMode,
             getVisualDisplayMode,
+            getPlayStyle,
+            getArpPattern,
             getBpm,
             setBpmExternal,
             onOpenInExplorer
@@ -95,7 +97,10 @@
             playMetronomeClick,
             playAndHighlightMidi,
             playChord,
-            triggerMidiNote
+            playArpeggio,
+            resolveArpPermutation,
+            triggerMidiNote,
+            stopAllSequences
         } = GMC.audio;
         const { findGuitarVoicings, createChordDiagramSVG } = GMC.chordDiagram;
         const { createStaffSVG, highlightStaffNote } = GMC.notation;
@@ -125,6 +130,7 @@
         const activeComboBadgeEl = document.getElementById('jazzActiveComboBadge');
         const stickyChordEl = document.getElementById('jazzStickyChord');
         const stickyComboEl = document.getElementById('jazzStickyCombo');
+        const stickyPlayModeEl = document.getElementById('jazzStickyPlayMode');
         const activeTipEl = document.getElementById('jazzActiveTip');
         const voiceLeadingBoxEl = document.getElementById('jazzVoiceLeadingBox');
         const livePairContainerEl = document.getElementById('jazzLivePairContainer');
@@ -169,6 +175,58 @@
         let metronomeOn = true;
         let beatTimer = null;
         let previewTimers = [];
+        let arpStepCounter = 0;
+
+        const updateStickyPlayModeBadge = (customText = null) => {
+            if (!stickyPlayModeEl) return;
+            if (customText) {
+                stickyPlayModeEl.textContent = customText;
+                return;
+            }
+            const style = typeof getPlayStyle === 'function' ? getPlayStyle() : 'plaque';
+            const pat = typeof getArpPattern === 'function' ? getArpPattern() : '123';
+            if (style === 'plaque') {
+                stickyPlayModeEl.textContent = '♫ Plaqué';
+            } else if (style === 'arpeggio') {
+                const label = pat === 'mix' ? 'Comb. (6)' : resolveArpPermutation(pat, 0).label;
+                stickyPlayModeEl.textContent = `♪ Arp ${label}`;
+            } else {
+                const label = pat === 'mix' ? 'Comb.' : resolveArpPermutation(pat, 0).label;
+                stickyPlayModeEl.textContent = `♫+♪ Mix (${label})`;
+            }
+        };
+
+        const soundTriadByMode = (notes, windowMs, groupNum = 1) => {
+            const style = typeof getPlayStyle === 'function' ? getPlayStyle() : 'plaque';
+            const pat = typeof getArpPattern === 'function' ? getArpPattern() : '123';
+            const useArp = style === 'arpeggio' || (style === 'combined' && groupNum === 2);
+
+            if (useArp) {
+                const perm = playArpeggio(notes, [], {
+                    pattern: pat,
+                    stepIdx: arpStepCounter++,
+                    stepMs: Math.max(95, windowMs / 3.1),
+                    stopPrevious: false,
+                    onEachNote: (info) => {
+                        highlightSoundedNote(fretboardContainerId, {
+                            midi: info.midi,
+                            string: info.string,
+                            fret: info.fret,
+                            durationMs: info.durationMs
+                        });
+                        highlightStaffNote(info.midi, info.durationMs, livePairContainerEl);
+                    }
+                });
+                if (perm) updateStickyPlayModeBadge(`♪ Arp ${perm.label}`);
+            } else {
+                updateStickyPlayModeBadge('♫ Plaqué');
+                notes.forEach((n, i) => {
+                    triggerMidiNote(n.midi, Math.max(0.65, (windowMs / 1000) * 0.92), i * 0.024);
+                    highlightSoundedNote(fretboardContainerId, { ...n, durationMs: windowMs * 0.9 });
+                    highlightStaffNote(n.midi, windowMs * 0.9, livePairContainerEl);
+                });
+            }
+        };
 
         const clearPreviewTimers = () => {
             previewTimers.forEach(t => clearTimeout(t));
@@ -634,19 +692,18 @@
 
         const playBarPairPreview = (entry) => {
             clearPreviewTimers();
-            const stepMs = Math.max(540, (60 / getBpm()) * 1000 * 1.35);
+            stopAllSequences();
+            const stepMs = Math.max(600, (60 / getBpm()) * 1000 * 1.65);
 
             // Triad 1: Current G1 (Card 1)
             highlightActiveCard(1, true);
-            playBassNote(entry.bar.bassMidi, 1.0);
-            playChord(entry.g1.voicing.notes);
-            entry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+            playBassNote(entry.bar.bassMidi, stepMs / 1000);
+            soundTriadByMode(entry.g1.voicing.notes, stepMs, 1);
 
             // Triad 2: Current G2 (Card 2)
             const t1 = setTimeout(() => {
                 highlightActiveCard(2, true);
-                playChord(entry.g2.voicing.notes);
-                entry.g2.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+                soundTriadByMode(entry.g2.voicing.notes, stepMs, 2);
             }, stepMs);
 
             previewTimers.push(t1);
@@ -654,20 +711,19 @@
 
         const playVoiceLeadingTransition = (entry) => {
             clearPreviewTimers();
+            stopAllSequences();
             const nextEntry = entry.nextEntry;
-            const stepMs = Math.max(540, (60 / getBpm()) * 1000 * 1.35);
+            const stepMs = Math.max(600, (60 / getBpm()) * 1000 * 1.65);
 
             // Step 1: Current bar G1
             highlightActiveCard(1, true);
-            playBassNote(entry.bar.bassMidi, 1.0);
-            playChord(entry.g1.voicing.notes);
-            entry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+            playBassNote(entry.bar.bassMidi, stepMs / 1000);
+            soundTriadByMode(entry.g1.voicing.notes, stepMs, 1);
 
             // Step 2: Current bar G2
             const t1 = setTimeout(() => {
                 highlightActiveCard(2, true);
-                playChord(entry.g2.voicing.notes);
-                entry.g2.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+                soundTriadByMode(entry.g2.voicing.notes, stepMs, 2);
             }, stepMs);
 
             // Step 3: Advance visibly to the next bar and play its G1!
@@ -678,9 +734,8 @@
                     renderActiveBar(false);
                     updateChartHighlight(true);
                     highlightActiveCard(1, true);
-                    playBassNote(nextEntry.bar.bassMidi, 1.1);
-                    playChord(nextEntry.g1.voicing.notes);
-                    nextEntry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+                    playBassNote(nextEntry.bar.bassMidi, stepMs / 1000);
+                    soundTriadByMode(nextEntry.g1.voicing.notes, stepMs, 1);
                 }
             }, stepMs * 2);
 
@@ -769,10 +824,10 @@
                 playPairBtn.title = 'Probar esta tríada';
                 playPairBtn.addEventListener('click', () => {
                     clearPreviewTimers();
+                    stopAllSequences();
                     highlightActiveCard(cardNum, true);
                     playBassNote(targetEntry.bar.bassMidi, 0.9);
-                    playChord(solvedGroup.voicing.notes);
-                    solvedGroup.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: 900 }));
+                    soundTriadByMode(solvedGroup.voicing.notes, 900, cardNum);
                 });
                 header.appendChild(playPairBtn);
                 box.appendChild(header);
@@ -857,6 +912,7 @@
         const stopPlayback = () => {
             isPlaying = false;
             clearPreviewTimers();
+            stopAllSequences();
             if (beatTimer) {
                 clearTimeout(beatTimer);
                 beatTimer = null;
@@ -865,6 +921,7 @@
                 playBtn.textContent = '▶ Reproducir';
                 playBtn.classList.remove('active-toggle');
             }
+            updateStickyPlayModeBadge();
             updateChartHighlight(false);
             renderBeatDots(0);
         };
@@ -896,22 +953,13 @@
             if (beatInBar === 1) {
                 highlightActiveCard(1, true);
                 playBassNote(bar.bassMidi, (quarterMs / 1000) * 1.85);
-                g1.voicing.notes.forEach((n, i) => {
-                    triggerMidiNote(n.midi, (quarterMs / 1000) * 1.75, i * 0.024);
-                    highlightSoundedNote(fretboardContainerId, { ...n, durationMs: quarterMs * 1.7 });
-                    highlightStaffNote(n.midi, quarterMs * 1.7, livePairContainerEl);
-                });
+                soundTriadByMode(g1.voicing.notes, quarterMs * 1.9, 1);
             } else if (beatInBar === 2 && currentTune.feel === 'swing') {
                 playBassNote(bar.bassMidi + 4, (quarterMs / 1000) * 0.9);
             } else if (beatInBar === 3) {
                 highlightActiveCard(2, true);
                 playBassNote(bar.bassMidi + 7, (quarterMs / 1000) * 1.7);
-                const offsetSec = currentTune.feel === 'bossa' ? (quarterMs / 1000) * 0.25 : 0;
-                g2.voicing.notes.forEach((n, i) => {
-                    triggerMidiNote(n.midi, (quarterMs / 1000) * 1.7, offsetSec + i * 0.024);
-                    highlightSoundedNote(fretboardContainerId, { ...n, durationMs: quarterMs * 1.7 });
-                    highlightStaffNote(n.midi, quarterMs * 1.7, livePairContainerEl);
-                });
+                soundTriadByMode(g2.voicing.notes, quarterMs * 1.9, 2);
             } else if (beatInBar === 4 && (currentTune.feel === 'swing' || currentTune.feel === 'bossa')) {
                 const approachMidi = nextEntry ? nextEntry.bar.bassMidi - 1 : bar.bassMidi + 5;
                 playBassNote(approachMidi, (quarterMs / 1000) * 0.85);
@@ -969,6 +1017,7 @@
             }
             renderChart();
             renderActiveBar(false);
+            updateStickyPlayModeBadge();
         };
 
         const loadTune = (tuneId, updateBpm = true) => {

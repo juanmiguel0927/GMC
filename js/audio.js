@@ -199,28 +199,70 @@
         });
     };
 
+    const ARP_PERMUTATIONS = {
+        '123': { order: [0, 1, 2], label: '1–2–3' },
+        '132': { order: [0, 2, 1], label: '1–3–2' },
+        '213': { order: [1, 0, 2], label: '2–1–3' },
+        '231': { order: [1, 2, 0], label: '2–3–1' },
+        '312': { order: [2, 0, 1], label: '3–1–2' },
+        '321': { order: [2, 1, 0], label: '3–2–1' }
+    };
+    const ARP_KEYS = ['123', '132', '213', '231', '312', '321'];
+
+    const resolveArpPermutation = (patternKey = '123', stepIdx = 0) => {
+        if (patternKey === 'mix') {
+            const k = ARP_KEYS[((stepIdx % ARP_KEYS.length) + ARP_KEYS.length) % ARP_KEYS.length];
+            return ARP_PERMUTATIONS[k];
+        }
+        return ARP_PERMUTATIONS[patternKey] || ARP_PERMUTATIONS['123'];
+    };
+
     /**
-     * Plays an ascending arpeggio synced with BPM and notifies the fretboard on each note.
+     * Plays an arpeggio using any of the 6 permutations (123, 132, 213, 231, 312, 321) or 'mix'.
+     * Notes are ordered low -> high (index 0 = 1 Grave, 1 = 2 Media, 2 = 3 Aguda).
      */
-    const playArpeggio = (notesOrMidis, elements = []) => {
+    const playArpeggio = (notesOrMidis, elements = [], options = {}) => {
         if (!notesOrMidis || notesOrMidis.length === 0) return;
-        stopAllSequences();
-        const stepMs = (60 / bpm) * 500;
-        notesOrMidis.forEach((item, idx) => {
+        const {
+            pattern = '123',
+            stepIdx = 0,
+            stepMs = null,
+            stopPrevious = true,
+            onEachNote = null
+        } = options;
+
+        if (stopPrevious) stopAllSequences();
+
+        const perm = resolveArpPermutation(pattern, stepIdx);
+        const order = notesOrMidis.length === 3
+            ? perm.order
+            : notesOrMidis.map((_, i) => i);
+        const intervalMs = stepMs || ((60 / bpm) * 500);
+        const noteDurSec = Math.max(0.45, (intervalMs / 1000) * 1.6);
+
+        order.forEach((origIdx, seqPos) => {
+            const item = notesOrMidis[origIdx];
+            if (!item && item !== 0) return;
             const midi = typeof item === 'number' ? item : item.midi;
             const string = typeof item === 'object' && typeof item.string === 'number' ? item.string : -1;
             const fret = typeof item === 'object' && typeof item.fret === 'number' ? item.fret : -1;
 
             const timer = setTimeout(() => {
-                triggerMidiNote(midi, 1.15, 0);
-                if (elements[idx]) {
-                    highlightNote(elements[idx], Math.max(260, stepMs * 0.85));
+                triggerMidiNote(midi, noteDurSec, 0);
+                if (elements && elements[origIdx]) {
+                    highlightNote(elements[origIdx], Math.max(240, intervalMs * 0.85));
                 }
-                notifySounded({ midi, string, fret, durationMs: Math.max(420, stepMs * 1.05) });
+                const durationMs = Math.max(320, intervalMs * 1.05);
+                notifySounded({ midi, string, fret, durationMs });
+                if (typeof onEachNote === 'function') {
+                    onEachNote({ midi, string, fret, durationMs, origIdx, seqPos, perm });
+                }
                 activeTimers.delete(timer);
-            }, idx * stepMs);
+            }, seqPos * intervalMs);
             activeTimers.add(timer);
         });
+
+        return perm;
     };
 
     const rhythmToMs = (rhythm) => {
@@ -321,27 +363,45 @@
         stopAllSequences();
 
         const stepMs = rhythmToMs(rhythm);
-        const { loop = false, onStep = null } = options;
+        const {
+            loop = false,
+            onStep = null,
+            playStyle = 'plaque',
+            arpPattern = '123'
+        } = options;
+
+        let globalStep = 0;
 
         const runPass = () => {
             chords.forEach((chordObj, idx) => {
                 const timer = setTimeout(() => {
+                    const useArp = playStyle === 'arpeggio' || (playStyle === 'combined' && (globalStep % 2 === 1));
                     if (chordObj.voicing && chordObj.voicing.notes) {
-                        const strumStepSec = instrument === 'guitar' ? 0.032 : 0.01;
-                        chordObj.voicing.notes.forEach((nObj, nIdx) => {
-                            triggerMidiNote(nObj.midi, Math.max(0.65, (stepMs / 1000) * 0.95), nIdx * strumStepSec);
-                            notifySounded({
-                                midi: nObj.midi,
-                                string: nObj.string,
-                                fret: nObj.fret,
-                                durationMs: Math.max(450, stepMs * 0.88)
+                        if (useArp) {
+                            playArpeggio(chordObj.voicing.notes, [], {
+                                pattern: arpPattern,
+                                stepIdx: globalStep,
+                                stepMs: Math.max(110, stepMs / 3.15),
+                                stopPrevious: false
                             });
-                        });
+                        } else {
+                            const strumStepSec = instrument === 'guitar' ? 0.032 : 0.01;
+                            chordObj.voicing.notes.forEach((nObj, nIdx) => {
+                                triggerMidiNote(nObj.midi, Math.max(0.65, (stepMs / 1000) * 0.95), nIdx * strumStepSec);
+                                notifySounded({
+                                    midi: nObj.midi,
+                                    string: nObj.string,
+                                    fret: nObj.fret,
+                                    durationMs: Math.max(450, stepMs * 0.88)
+                                });
+                            });
+                        }
                     }
                     if (chordObj.element) {
                         highlightNote(chordObj.element, Math.max(320, stepMs * 0.85));
                     }
                     if (typeof onStep === 'function') onStep(idx, chordObj);
+                    globalStep++;
                     activeTimers.delete(timer);
                 }, idx * stepMs);
                 activeTimers.add(timer);
@@ -360,6 +420,8 @@
     };
 
     GMC.audio = {
+        ARP_PERMUTATIONS,
+        resolveArpPermutation,
         setOnNoteSounded,
         setVolume,
         setMuted,
