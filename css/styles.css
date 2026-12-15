@@ -952,6 +952,7 @@ body {
 .staff-line { stroke: var(--staff-line); }
 .staff-barline { stroke: var(--staff-bar); }
 .staff-clef { stroke: var(--staff-clef); }
+.staff-clef-fill { fill: var(--staff-clef); }
 .staff-ledger { stroke: var(--staff-bar); }
 .staff-oct-label { fill: var(--text-muted); }
 
