@@ -261,7 +261,9 @@
             const newPc = (oldPc + shift + 12) % 12;
             const newRootCanonical = SHARP_NOTES[newPc];
             const noteInfo = NOTES_CHROMATIC[newPc];
-            const newRootDisplay = preferFlats ? noteInfo.flat : noteInfo.sharp;
+            // Avoid awkward enharmonic chord symbols like G#7#11 or D#7; prefer flats for bII/bVI/bVII dominants
+            const useFlatForChord = preferFlats || [1, 3, 8, 10].includes(newPc);
+            const newRootDisplay = useFlatForChord ? noteInfo.flat : noteInfo.sharp;
             const newSymbol = bar.symbol.replace(/^[A-G][#b♭]?/, newRootDisplay);
 
             let newBass = bar.bassMidi + shift;
@@ -630,9 +632,8 @@
             return wrap;
         };
 
-        const playVoiceLeadingTransition = (entry) => {
+        const playBarPairPreview = (entry) => {
             clearPreviewTimers();
-            const nextEntry = entry.nextEntry;
             const stepMs = Math.max(540, (60 / getBpm()) * 1000 * 1.35);
 
             // Triad 1: Current G1 (Card 1)
@@ -648,10 +649,35 @@
                 entry.g2.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
             }, stepMs);
 
-            // Triad 3: Next bar G1 (Card 3 — now visibly displayed!)
+            previewTimers.push(t1);
+        };
+
+        const playVoiceLeadingTransition = (entry) => {
+            clearPreviewTimers();
+            const nextEntry = entry.nextEntry;
+            const stepMs = Math.max(540, (60 / getBpm()) * 1000 * 1.35);
+
+            // Step 1: Current bar G1
+            highlightActiveCard(1, true);
+            playBassNote(entry.bar.bassMidi, 1.0);
+            playChord(entry.g1.voicing.notes);
+            entry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+
+            // Step 2: Current bar G2
+            const t1 = setTimeout(() => {
+                highlightActiveCard(2, true);
+                playChord(entry.g2.voicing.notes);
+                entry.g2.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
+            }, stepMs);
+
+            // Step 3: Advance visibly to the next bar and play its G1!
             const t2 = setTimeout(() => {
                 if (nextEntry) {
-                    highlightActiveCard(3, true);
+                    activeBarIdx = nextEntry.barIdx;
+                    activeCardNum = 1;
+                    renderActiveBar(false);
+                    updateChartHighlight(true);
+                    highlightActiveCard(1, true);
                     playBassNote(nextEntry.bar.bassMidi, 1.1);
                     playChord(nextEntry.g1.voicing.notes);
                     nextEntry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
@@ -702,14 +728,14 @@
                 voiceLeadingBoxEl.innerHTML = '';
                 const vlGrid = document.createElement('div');
                 vlGrid.className = 'vl-bridge-grid';
-                vlGrid.appendChild(renderVoiceLeadingRow(`1 → 2 (Interno): ${bar.symbol} G1 → G2`, internalVL));
-                vlGrid.appendChild(renderVoiceLeadingRow(`2 → 3 (Enlace): ${bar.symbol} G2 → ${nextEntry.bar.symbol} G1`, nextVL));
+                vlGrid.appendChild(renderVoiceLeadingRow(`Enlace interno: ${bar.symbol} G1 → G2`, internalVL));
+                vlGrid.appendChild(renderVoiceLeadingRow(`Enlace al compás ${nextEntry.barIdx + 1}: ${bar.symbol} G2 → ${nextEntry.bar.symbol} G1`, nextVL));
                 voiceLeadingBoxEl.appendChild(vlGrid);
 
                 const auditionBtn = document.createElement('button');
                 auditionBtn.type = 'button';
                 auditionBtn.className = 'btn btn-secondary btn-sm vl-audition-btn';
-                auditionBtn.textContent = `♫ Escuchar las 3 tríadas enlazadas: ${bar.symbol} (G1 → G2) → ${nextEntry.bar.symbol} (G1)`;
+                auditionBtn.textContent = `♫ Escuchar enlace hacia ${nextEntry.bar.symbol} (Compás ${nextEntry.barIdx + 1})`;
                 auditionBtn.addEventListener('click', () => playVoiceLeadingTransition(entry));
                 voiceLeadingBoxEl.appendChild(auditionBtn);
             }
@@ -802,7 +828,7 @@
                 return box;
             };
 
-            // Render ALL 3 visible triads: 1) G1 active, 2) G2 active, 3) Next chord G1 resolution!
+            // Render ONLY the 2 GMC structures of the active chord (G1 on beats 1–2, G2 on beats 3–4)
             livePairContainerEl.appendChild(buildTriadCard({
                 cardNum: 1,
                 title: `1. ${bar.symbol} · G1 (${pairing.family1})`,
@@ -821,19 +847,10 @@
                 targetEntry: entry
             }));
 
-            livePairContainerEl.appendChild(buildTriadCard({
-                cardNum: 3,
-                title: `3. → ${nextEntry.bar.symbol} · G1 (${nextEntry.pairing.family1})`,
-                subtitle: `Enlace compás ${nextEntry.barIdx + 1}`,
-                groupKey: 'group1',
-                solvedGroup: nextEntry.g1,
-                targetEntry: nextEntry
-            }));
-
             syncJazzFretboard(entry, activeCardNum);
 
             if (playPreview) {
-                playVoiceLeadingTransition(entry);
+                playBarPairPreview(entry);
             }
         };
 
