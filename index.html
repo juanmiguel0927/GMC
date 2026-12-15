@@ -111,6 +111,16 @@
                     </select>
                 </div>
 
+                <div class="control-group">
+                    <label for="visualDisplaySelect">Visual:</label>
+                    <select id="visualDisplaySelect" class="select-input">
+                        <option value="both" selected>Gráficos + Partitura</option>
+                        <option value="diagram">Solo Gráficos</option>
+                        <option value="staff">Solo Partitura</option>
+                        <option value="none">Ninguno (Solo cifrado)</option>
+                    </select>
+                </div>
+
                 <button id="fingeringToggleBtn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false">🖐️ Digitación: Off</button>
 
                 <div class="control-group">
@@ -352,26 +362,28 @@
 
         <!-- ==================== VISTA 2: ESTUDIO CON REPERTORIO DE JAZZ ==================== -->
         <section id="jazzRepertoireView" class="jazz-section hidden" aria-label="Estudio interactivo con repertorio de Jazz">
-            <div class="step-card jazz-controls-card">
-                <div class="step-header">
-                    <span class="step-badge">Estudio Aplicado · 140 Temas</span>
-                    <h2 class="step-title">Repertorio Interactivo de Jazz con Enlaces GMC (Tono / Semitono)</h2>
-                </div>
+            <!-- Configuración compacta y plegable en móvil/tablet -->
+            <details class="step-card jazz-controls-card jazz-setup-details" open>
+                <summary class="jazz-setup-summary">
+                    <span class="step-badge">140 Temas</span>
+                    <span class="step-title">Configurar Repertorio de Jazz</span>
+                    <span class="jazz-summary-hint">(toca para ocultar/mostrar)</span>
+                </summary>
 
-                <div class="toolbar-row jazz-toolbar-row">
+                <div class="jazz-selectors-grid">
                     <div class="control-group">
                         <label for="jazzStyleSelect">Estilo:</label>
-                        <select id="jazzStyleSelect" class="select-input select-wide"></select>
+                        <select id="jazzStyleSelect" class="select-input"></select>
                     </div>
 
                     <div class="control-group">
                         <label for="jazzTuneSelect">Tema / Estudio:</label>
-                        <select id="jazzTuneSelect" class="select-input select-wide"></select>
+                        <select id="jazzTuneSelect" class="select-input"></select>
                     </div>
 
                     <div class="control-group">
                         <label for="jazzComboSelect">Combinación GMC:</label>
-                        <select id="jazzComboSelect" class="select-input select-wide"></select>
+                        <select id="jazzComboSelect" class="select-input"></select>
                     </div>
 
                     <div class="control-group">
@@ -395,27 +407,34 @@
                     </div>
                 </div>
 
-                <div class="toolbar-row jazz-toolbar-row">
-                    <button id="jazzPlayBtn" type="button" class="btn btn-play btn-sm">▶ Reproducir</button>
-                    <button id="jazzStopBtn" type="button" class="btn btn-secondary btn-sm">■ Detener</button>
-                    <button id="jazzLoopBtn" type="button" class="btn btn-secondary btn-sm active-toggle">🔁 Loop: Sí</button>
-                    <button id="jazzMetroBtn" type="button" class="btn btn-secondary btn-sm active-toggle">🥁 Metrónomo: Sí</button>
-                </div>
-
                 <div id="jazzTuneMeta" class="jazz-tune-meta"></div>
-            </div>
+            </details>
 
-            <!-- Cifrado Interactivo (Compases) -->
-            <div class="step-card">
-                <div class="jazz-chart-header">
-                    <h3 class="step-title">Progresión Armónica (2 estructuras GMC por compás · clic para estudiar y escuchar el enlace)</h3>
+            <!-- Barra de Transporte Fija (Sticky) siempre visible en celular y tablet -->
+            <div class="jazz-sticky-bar" role="region" aria-label="Controles de reproducción de Jazz">
+                <div class="jazz-sticky-transport">
+                    <button id="jazzPlayBtn" type="button" class="btn btn-play btn-sm">▶ Reproducir</button>
+                    <button id="jazzStopBtn" type="button" class="btn btn-secondary btn-sm">■</button>
+                    <button id="jazzLoopBtn" type="button" class="btn btn-secondary btn-sm active-toggle" title="Repetir en bucle">🔁</button>
+                    <button id="jazzMetroBtn" type="button" class="btn btn-secondary btn-sm active-toggle" title="Metrónomo">🥁</button>
                     <div id="jazzBeatIndicator" class="jazz-beat-indicator" aria-label="Indicador de pulso"></div>
                 </div>
-                <div id="jazzChartGrid" class="jazz-chart-grid"></div>
+                <div class="jazz-sticky-status">
+                    <span id="jazzStickyChord" class="jazz-sticky-chord">C.1</span>
+                    <span id="jazzStickyCombo" class="step-badge">GMC #1</span>
+                </div>
             </div>
 
-            <!-- Panel GMC Sincronizado en Vivo -->
-            <div class="step-card jazz-live-panel">
+            <!-- Cifrado Interactivo Horizontal (Lectura musical izquierda → derecha) -->
+            <div class="step-card jazz-compact-card">
+                <div class="jazz-chart-header">
+                    <h3 class="step-title">Progresión Armónica (desliza horizontalmente →)</h3>
+                </div>
+                <div id="jazzChartGrid" class="jazz-chart-grid jazz-horizontal-strip"></div>
+            </div>
+
+            <!-- Panel GMC Sincronizado en Vivo (3 Tríadas Horizontales) -->
+            <div class="step-card jazz-live-panel jazz-compact-card">
                 <div class="jazz-live-header">
                     <div class="jazz-live-badges">
                         <h3 id="jazzActiveChordTitle" class="step-title">Compás 1</h3>
@@ -424,26 +443,27 @@
                             <span id="jazzActiveComboBadge" class="step-badge"></span>
                         </div>
                     </div>
-                    <button id="jazzOpenExplorerBtn" type="button" class="btn btn-primary btn-sm">🔬 Abrir en Explorador GMC</button>
+                    <button id="jazzOpenExplorerBtn" type="button" class="btn btn-primary btn-sm">🔬 Abrir en Explorador</button>
                 </div>
-                <p id="jazzActiveTip" class="jazz-tip"></p>
 
-                <!-- Panel de Enlace de Voces (Tono / Semitono) -->
+                <!-- 3 Tríadas en fila horizontal -->
+                <div id="jazzLivePairContainer" class="jazz-pair-grid jazz-horizontal-strip"></div>
+
+                <!-- Enlace de Voces y Tip -->
                 <div id="jazzVoiceLeadingBox" class="vl-bridge-box"></div>
-
-                <div id="jazzLivePairContainer" class="jazz-pair-grid"></div>
+                <p id="jazzActiveTip" class="jazz-tip"></p>
             </div>
 
             <!-- Mástil Interactivo del Repertorio -->
-            <div class="step-card">
+            <div class="step-card jazz-compact-card">
                 <div class="jazz-fretboard-header">
                     <h3 class="fretboard-title">Mástil en Tiempo Real</h3>
                     <div class="control-group">
-                        <label for="jazzFretboardModeSelect">Vista del mástil:</label>
+                        <label for="jazzFretboardModeSelect">Vista:</label>
                         <select id="jazzFretboardModeSelect" class="select-input">
                             <option value="sounding" selected>🎯 Solo lo que suena</option>
                             <option value="pair">🧩 Par GMC activo (G1 + G2)</option>
-                            <option value="all">🎸 Ver todas las opciones (Escala)</option>
+                            <option value="all">🎸 Ver todas las opciones</option>
                         </select>
                     </div>
                 </div>

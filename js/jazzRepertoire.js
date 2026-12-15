@@ -68,6 +68,7 @@
             getVoicing,
             getShowFingering,
             getLabelDisplayMode,
+            getVisualDisplayMode,
             getBpm,
             setBpmExternal,
             onOpenInExplorer
@@ -118,6 +119,8 @@
         const activeChordTitleEl = document.getElementById('jazzActiveChordTitle');
         const activeScaleBadgeEl = document.getElementById('jazzActiveScaleBadge');
         const activeComboBadgeEl = document.getElementById('jazzActiveComboBadge');
+        const stickyChordEl = document.getElementById('jazzStickyChord');
+        const stickyComboEl = document.getElementById('jazzStickyCombo');
         const activeTipEl = document.getElementById('jazzActiveTip');
         const voiceLeadingBoxEl = document.getElementById('jazzVoiceLeadingBox');
         const livePairContainerEl = document.getElementById('jazzLivePairContainer');
@@ -381,13 +384,20 @@
             });
         };
 
+        // Horizontal-only smooth scroll (NEVER bounces the page vertically!)
+        const scrollHorizontalOnly = (container, child) => {
+            if (!container || !child || container.scrollWidth <= container.clientWidth) return;
+            const targetLeft = child.offsetLeft - (container.clientWidth / 2) + (child.offsetWidth / 2);
+            container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+        };
+
         const updateChartHighlight = (autoScroll = false) => {
             chartGridEl.querySelectorAll('.jazz-bar-card').forEach((el, idx) => {
                 const isAct = idx === activeBarIdx;
                 el.classList.toggle('is-active', isAct);
                 el.classList.toggle('is-playing-now', isAct && isPlaying);
-                if (isAct && autoScroll && typeof el.scrollIntoView === 'function') {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                if (isAct && autoScroll) {
+                    scrollHorizontalOnly(chartGridEl, el);
                 }
             });
         };
@@ -475,8 +485,8 @@
                 el.classList.toggle('is-sounding-group', isSounding);
                 const pill = el.querySelector('.sounding-live-pill');
                 if (pill) pill.classList.toggle('hidden', !isSounding);
-                if (isSounding && autoScroll && typeof el.scrollIntoView === 'function') {
-                    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                if (isSounding && autoScroll) {
+                    scrollHorizontalOnly(livePairContainerEl, el);
                 }
             });
             const entry = solvedChain[activeBarIdx];
@@ -553,6 +563,9 @@
             const scaleDef = SCALE_TYPES[bar.scaleType] || SCALE_TYPES.id01;
             const showFingering = getShowFingering();
             const labelMode = getLabelDisplayMode();
+            const visualMode = typeof getVisualDisplayMode === 'function' ? getVisualDisplayMode() : 'both';
+            const showDiagram = visualMode === 'both' || visualMode === 'diagram';
+            const showStaff = visualMode === 'both' || visualMode === 'staff';
             const tuning = getActiveTuning();
 
             const makeLabelFn = (targetEntry) => (n) => {
@@ -562,11 +575,19 @@
                 return targetEntry.getSpelling(n);
             };
 
+            const modeTag = currentComboMode === 'mix' ? 'Combinada' : 'Exclusiva';
+            const comboText = `GMC #${pairingIdx + 1} (${modeTag}): ${pairing.family1} / ${pairing.family2}`;
+
             activeChordTitleEl.textContent = `Compás ${activeBarIdx + 1}: ${bar.symbol}`;
             activeScaleBadgeEl.textContent = `${getSpelling(bar.root)} ${scaleDef.name} (${scaleDef.system} · ID ${scaleDef.id})`;
             if (activeComboBadgeEl) {
-                const modeTag = currentComboMode === 'mix' ? 'Combinada' : 'Exclusiva';
-                activeComboBadgeEl.textContent = `GMC #${pairingIdx + 1} (${modeTag}): ${pairing.family1} / ${pairing.family2}`;
+                activeComboBadgeEl.textContent = comboText;
+            }
+            if (stickyChordEl) {
+                stickyChordEl.textContent = `C.${activeBarIdx + 1}: ${bar.symbol}`;
+            }
+            if (stickyComboEl) {
+                stickyComboEl.textContent = `#${pairingIdx + 1} ${pairing.family1}/${pairing.family2}`;
             }
             activeTipEl.textContent = bar.tip;
 
@@ -589,8 +610,11 @@
             livePairContainerEl.innerHTML = '';
 
             const buildTriadCard = ({ cardNum, title, subtitle, groupKey, solvedGroup, targetEntry }) => {
+                const visualSizeCls = visualMode === 'none'
+                    ? 'visual-none'
+                    : (showDiagram && showStaff ? '' : 'visual-single');
                 const box = document.createElement('div');
-                box.className = `jazz-pair-card ${cardNum === 3 ? 'jazz-next-card' : ''} ${activeCardNum === cardNum ? 'is-sounding-group' : ''}`;
+                box.className = `jazz-pair-card ${visualSizeCls} ${cardNum === 3 ? 'jazz-next-card' : ''} ${activeCardNum === cardNum ? 'is-sounding-group' : ''}`;
                 box.dataset.groupNum = String(cardNum);
 
                 const header = document.createElement('div');
@@ -608,10 +632,11 @@
                 const playPairBtn = document.createElement('button');
                 playPairBtn.type = 'button';
                 playPairBtn.className = 'btn btn-play btn-sm';
-                playPairBtn.textContent = '♫ Probar';
+                playPairBtn.textContent = '♫';
+                playPairBtn.title = 'Probar esta tríada';
                 playPairBtn.addEventListener('click', () => {
                     clearPreviewTimers();
-                    highlightActiveCard(cardNum);
+                    highlightActiveCard(cardNum, true);
                     playBassNote(targetEntry.bar.bassMidi, 0.9);
                     playChord(solvedGroup.voicing.notes);
                     solvedGroup.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: 900 }));
@@ -619,33 +644,48 @@
                 header.appendChild(playPairBtn);
                 box.appendChild(header);
 
+                // Always signal the active GMC Combination clearly on every card!
+                const comboChip = document.createElement('span');
+                comboChip.className = 'jazz-combo-chip';
+                comboChip.textContent = `GMC #${targetEntry.pairingIdx + 1}: ${targetEntry.pairing.family1} / ${targetEntry.pairing.family2}`;
+                box.appendChild(comboChip);
+
                 const subEl = document.createElement('div');
                 subEl.className = 'jazz-pair-sub';
                 subEl.textContent = `${solvedGroup.inversionLabel} · ${solvedGroup.voicingType} (${notesStr})`;
                 box.appendChild(subEl);
 
-                const visuals = document.createElement('div');
-                visuals.className = 'jazz-pair-visuals';
-                visuals.appendChild(createChordDiagramSVG(solvedGroup.voicing, {
-                    groupClass: cardNum === 3 ? 'jazz' : groupKey,
-                    getLabel: makeLabelFn(targetEntry),
-                    showFingering,
-                    onNoteClick: (noteInfo, el) => {
-                        highlightActiveCard(cardNum);
-                        playAndHighlightMidi(noteInfo.midi, el, 1.0, noteInfo);
-                        highlightSoundedNote(fretboardContainerId, { ...noteInfo, durationMs: 850 });
+                if (showDiagram || showStaff) {
+                    const visuals = document.createElement('div');
+                    visuals.className = `jazz-pair-visuals ${showDiagram && showStaff ? '' : 'single-visual'}`;
+
+                    if (showDiagram) {
+                        visuals.appendChild(createChordDiagramSVG(solvedGroup.voicing, {
+                            groupClass: cardNum === 3 ? 'jazz' : groupKey,
+                            getLabel: makeLabelFn(targetEntry),
+                            showFingering,
+                            onNoteClick: (noteInfo, el) => {
+                                highlightActiveCard(cardNum, false);
+                                playAndHighlightMidi(noteInfo.midi, el, 1.0, noteInfo);
+                                highlightSoundedNote(fretboardContainerId, { ...noteInfo, durationMs: 850 });
+                            }
+                        }));
                     }
-                }));
-                visuals.appendChild(createStaffSVG(solvedGroup.voicing.notes, {
-                    groupClass: groupKey,
-                    getNoteSpelling: targetEntry.getSpelling,
-                    onNoteClick: (noteInfo, el) => {
-                        highlightActiveCard(cardNum);
-                        playAndHighlightMidi(noteInfo.midi, el, 1.0, noteInfo);
-                        highlightSoundedNote(fretboardContainerId, { ...noteInfo, durationMs: 850 });
+
+                    if (showStaff) {
+                        visuals.appendChild(createStaffSVG(solvedGroup.voicing.notes, {
+                            groupClass: groupKey,
+                            getNoteSpelling: targetEntry.getSpelling,
+                            onNoteClick: (noteInfo, el) => {
+                                highlightActiveCard(cardNum, false);
+                                playAndHighlightMidi(noteInfo.midi, el, 1.0, noteInfo);
+                                highlightSoundedNote(fretboardContainerId, { ...noteInfo, durationMs: 850 });
+                            }
+                        }));
                     }
-                }));
-                box.appendChild(visuals);
+
+                    box.appendChild(visuals);
+                }
 
                 const footer = document.createElement('div');
                 footer.className = 'jazz-pair-footer';
@@ -868,12 +908,12 @@
         loopBtn.addEventListener('click', () => {
             isLooping = !isLooping;
             loopBtn.classList.toggle('active-toggle', isLooping);
-            loopBtn.textContent = isLooping ? '🔁 Loop: Sí' : '🔁 Loop: No';
+            loopBtn.setAttribute('aria-pressed', String(isLooping));
         });
         metroBtn.addEventListener('click', () => {
             metronomeOn = !metronomeOn;
             metroBtn.classList.toggle('active-toggle', metronomeOn);
-            metroBtn.textContent = metronomeOn ? '🥁 Metrónomo: Sí' : '🥁 Metrónomo: No';
+            metroBtn.setAttribute('aria-pressed', String(metronomeOn));
         });
         openExplorerBtn.addEventListener('click', () => {
             const entry = solvedChain[activeBarIdx];

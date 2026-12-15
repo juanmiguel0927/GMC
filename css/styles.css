@@ -2187,3 +2187,208 @@ body {
     background: rgba(250, 204, 21, 0.18);
     box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.32);
 }
+
+/* ==================== MOBILE/TABLET STICKY TRANSPORT & HORIZONTAL MUSIC FLOW ==================== */
+.jazz-setup-details {
+    text-align: left;
+    padding: 0.7rem 0.9rem;
+}
+
+.jazz-setup-summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+}
+
+.jazz-setup-summary::-webkit-details-marker {
+    display: none;
+}
+
+.jazz-summary-hint {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.jazz-selectors-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 0.55rem 0.75rem;
+    margin-top: 0.75rem;
+}
+
+.jazz-selectors-grid .control-group {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.2rem;
+    width: 100%;
+}
+
+.jazz-selectors-grid .select-input {
+    width: 100%;
+    max-width: 100%;
+}
+
+/* Sticky Transport Bar: Play + Beats + Active Chord + GMC Combo ALWAYS visible */
+.jazz-sticky-bar {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: var(--bg-surface);
+    border: 1.5px solid var(--accent-cyan);
+    border-radius: 0.85rem;
+    padding: 0.55rem 0.75rem;
+    margin-bottom: 0.85rem;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.85rem;
+}
+
+[data-theme="dark"] .jazz-sticky-bar {
+    background: rgba(17, 24, 39, 0.96);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.jazz-sticky-transport {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+}
+
+.jazz-sticky-status {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.jazz-sticky-chord {
+    font-size: 0.92rem;
+    font-weight: 900;
+    color: var(--text-heading);
+}
+
+.jazz-compact-card {
+    padding: 0.75rem 0.85rem;
+    margin-bottom: 0.8rem;
+}
+
+/* Horizontal music strips (Progression & 3 Triads always left -> right) */
+.jazz-horizontal-strip {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 0.6rem;
+    padding: 0.25rem 0.15rem 0.5rem;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+}
+
+.jazz-chart-grid.jazz-horizontal-strip .jazz-bar-card {
+    flex: 0 0 112px;
+    min-width: 112px;
+}
+
+.jazz-pair-grid.jazz-horizontal-strip .jazz-pair-card {
+    flex: 0 0 280px;
+    min-width: 280px;
+}
+
+.jazz-pair-grid.jazz-horizontal-strip .jazz-pair-card.visual-single {
+    flex: 0 0 225px;
+    min-width: 225px;
+}
+
+.jazz-pair-grid.jazz-horizontal-strip .jazz-pair-card.visual-none {
+    flex: 0 0 165px;
+    min-width: 165px;
+    padding: 0.6rem 0.55rem;
+}
+
+@media (min-width: 1024px) {
+    .jazz-pair-grid.jazz-horizontal-strip .jazz-pair-card,
+    .jazz-pair-grid.jazz-horizontal-strip .jazz-pair-card.visual-single,
+    .jazz-pair-grid.jazz-horizontal-strip .jazz-pair-card.visual-none {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+}
+
+.jazz-pair-visuals.single-visual {
+    grid-template-columns: 1fr;
+    justify-items: center;
+}
+
+.jazz-pair-visuals.single-visual .chord-diagram-svg,
+.jazz-pair-visuals.single-visual .notation-svg {
+    max-width: 185px;
+}
+
+.chord-visuals-row.single-visual {
+    grid-template-columns: 1fr;
+}
+
+.jazz-combo-chip {
+    display: inline-block;
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    background: rgba(2, 132, 199, 0.1);
+    border: 1px solid rgba(2, 132, 199, 0.3);
+    border-radius: 999px;
+    padding: 0.1rem 0.5rem;
+    align-self: center;
+}
+
+@media (max-width: 768px) {
+    .jazz-selectors-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .jazz-sticky-bar {
+        padding: 0.45rem 0.55rem;
+        gap: 0.4rem;
+    }
+
+    .jazz-sticky-bar .btn {
+        min-height: 34px;
+        padding: 0.28rem 0.6rem;
+        font-size: 0.74rem;
+    }
+
+    .jazz-pair-grid.jazz-horizontal-strip .jazz-pair-card {
+        flex: 0 0 250px;
+        min-width: 250px;
+    }
+
+    .jazz-pair-visuals {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.35rem;
+    }
+
+    .jazz-pair-visuals.single-visual {
+        grid-template-columns: 1fr !important;
+    }
+
+    .jazz-pair-card .chord-diagram-svg,
+    .jazz-pair-card .notation-svg {
+        max-width: 135px;
+    }
+
+    .jazz-pair-visuals.single-visual .chord-diagram-svg,
+    .jazz-pair-visuals.single-visual .notation-svg {
+        max-width: 175px;
+    }
+}

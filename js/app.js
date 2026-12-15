@@ -74,6 +74,7 @@
         const tuningSelect = document.getElementById('tuningSelect');
         const triadVoicingSelect = document.getElementById('triadVoicingSelect');
         const labelDisplaySelect = document.getElementById('labelDisplaySelect');
+        const visualDisplaySelect = document.getElementById('visualDisplaySelect');
         const positionsViewSelect = document.getElementById('positionsViewSelect');
         const fingeringToggleBtn = document.getElementById('fingeringToggleBtn');
         const instrumentSelect = document.getElementById('instrumentSelect');
@@ -145,6 +146,7 @@
         let currentRootNote = 'C';
         let currentScaleType = 'id01';
         let labelDisplayMode = 'notes';
+        let visualDisplayMode = 'both'; // 'both' | 'diagram' | 'staff' | 'none'
         let positionsViewMode = 'single'; // 'single' | 'all'
         let showFingering = false;
         let currentTheme = 'light'; // Light mode default!
@@ -251,6 +253,7 @@
                     tuning: tuningSelect.value,
                     voicing: triadVoicingSelect.value,
                     labelDisplay: labelDisplaySelect.value,
+                    visualDisplay: visualDisplaySelect ? visualDisplaySelect.value : 'both',
                     positionsView: positionsViewSelect.value,
                     showFingering,
                     instrument: instrumentSelect.value,
@@ -739,88 +742,103 @@
 
                 visualsContainer.innerHTML = '';
 
+                if (visualDisplayMode === 'none') {
+                    return;
+                }
+
+                const showDiagram = visualDisplayMode === 'both' || visualDisplayMode === 'diagram';
+                const showStaff = visualDisplayMode === 'both' || visualDisplayMode === 'staff';
+
                 if (!showAllPositions) {
                     const visualsRow = document.createElement('div');
-                    visualsRow.className = 'chord-visuals-row';
+                    visualsRow.className = `chord-visuals-row ${showDiagram && showStaff ? '' : 'single-visual'}`;
 
-                    const guitarBox = document.createElement('div');
-                    guitarBox.className = 'visual-box';
-                    const guitarLabel = document.createElement('span');
-                    guitarLabel.className = 'visual-box-label';
-                    const vTag = voicingObj.voicingType && currentVoicing === 'mixed' ? ` · ${voicingObj.voicingType}` : '';
-                    guitarLabel.textContent = `${tuning.shortName} (Pos ${activeVoicingIdx + 1}${vTag})`;
-                    guitarBox.appendChild(guitarLabel);
-                    guitarBox.appendChild(createChordDiagramSVG(voicingObj, {
-                        groupClass: groupKey,
-                        getLabel: getCompactLabel,
-                        showFingering,
-                        onNoteClick: (noteInfo, el) => playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo)
-                    }));
-
-                    const staffBox = document.createElement('div');
-                    staffBox.className = 'visual-box';
-                    const staffLabel = document.createElement('span');
-                    staffLabel.className = 'visual-box-label';
-                    staffLabel.textContent = `Partitura (${tuning.clefLabel})`;
-                    staffBox.appendChild(staffLabel);
-                    staffBox.appendChild(createStaffSVG(voicingObj.notes, {
-                        groupClass: groupKey,
-                        getNoteSpelling,
-                        onNoteClick: (noteInfo, el) => playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo)
-                    }));
-
-                    visualsRow.appendChild(guitarBox);
-                    visualsRow.appendChild(staffBox);
-                    visualsContainer.appendChild(visualsRow);
-                } else {
-                    const strip = document.createElement('div');
-                    strip.className = 'all-positions-strip';
-
-                    playableVoicings.forEach((vObj, vIdx) => {
-                        const miniCard = document.createElement('div');
-                        miniCard.className = `position-mini-card ${vIdx === activeVoicingIdx ? 'is-active' : ''}`;
-                        miniCard.title = 'Clic para escuchar esta posición y verla en la partitura y mástil';
-
-                        const miniHeader = document.createElement('div');
-                        miniHeader.className = 'position-mini-header';
-                        const fretTag = vObj.minFret <= 1 ? 'Traste 1' : `Traste ${vObj.minFret}`;
-                        const vTag = vObj.voicingType && currentVoicing === 'mixed' ? ` · ${vObj.voicingType[0]}` : '';
-                        miniHeader.innerHTML = `<span>Pos ${vIdx + 1}${vTag}</span><span>${fretTag}</span>`;
-                        miniCard.appendChild(miniHeader);
-
-                        miniCard.appendChild(createChordDiagramSVG(vObj, {
+                    if (showDiagram) {
+                        const guitarBox = document.createElement('div');
+                        guitarBox.className = 'visual-box';
+                        const guitarLabel = document.createElement('span');
+                        guitarLabel.className = 'visual-box-label';
+                        const vTag = voicingObj.voicingType && currentVoicing === 'mixed' ? ` · ${voicingObj.voicingType}` : '';
+                        guitarLabel.textContent = `${tuning.shortName} (Pos ${activeVoicingIdx + 1}${vTag})`;
+                        guitarBox.appendChild(guitarLabel);
+                        guitarBox.appendChild(createChordDiagramSVG(voicingObj, {
                             groupClass: groupKey,
                             getLabel: getCompactLabel,
                             showFingering,
-                            onNoteClick: (noteInfo, el) => {
-                                activeVoicingIdx = vIdx;
-                                playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo);
-                            }
+                            onNoteClick: (noteInfo, el) => playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo)
                         }));
+                        visualsRow.appendChild(guitarBox);
+                    }
 
-                        miniCard.addEventListener('click', () => {
-                            activeVoicingIdx = vIdx;
-                            playChord(vObj.notes, noteButtons);
-                            renderVoicingVisuals();
+                    if (showStaff) {
+                        const staffBox = document.createElement('div');
+                        staffBox.className = 'visual-box';
+                        const staffLabel = document.createElement('span');
+                        staffLabel.className = 'visual-box-label';
+                        staffLabel.textContent = `Partitura (${tuning.clefLabel})`;
+                        staffBox.appendChild(staffLabel);
+                        staffBox.appendChild(createStaffSVG(voicingObj.notes, {
+                            groupClass: groupKey,
+                            getNoteSpelling,
+                            onNoteClick: (noteInfo, el) => playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo)
+                        }));
+                        visualsRow.appendChild(staffBox);
+                    }
+
+                    visualsContainer.appendChild(visualsRow);
+                } else {
+                    if (showDiagram) {
+                        const strip = document.createElement('div');
+                        strip.className = 'all-positions-strip';
+
+                        playableVoicings.forEach((vObj, vIdx) => {
+                            const miniCard = document.createElement('div');
+                            miniCard.className = `position-mini-card ${vIdx === activeVoicingIdx ? 'is-active' : ''}`;
+                            miniCard.title = 'Clic para escuchar esta posición y verla en la partitura y mástil';
+
+                            const miniHeader = document.createElement('div');
+                            miniHeader.className = 'position-mini-header';
+                            const fretTag = vObj.minFret <= 1 ? 'Traste 1' : `Traste ${vObj.minFret}`;
+                            const vTag = vObj.voicingType && currentVoicing === 'mixed' ? ` · ${vObj.voicingType[0]}` : '';
+                            miniHeader.innerHTML = `<span>Pos ${vIdx + 1}${vTag}</span><span>${fretTag}</span>`;
+                            miniCard.appendChild(miniHeader);
+
+                            miniCard.appendChild(createChordDiagramSVG(vObj, {
+                                groupClass: groupKey,
+                                getLabel: getCompactLabel,
+                                showFingering,
+                                onNoteClick: (noteInfo, el) => {
+                                    activeVoicingIdx = vIdx;
+                                    playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo);
+                                }
+                            }));
+
+                            miniCard.addEventListener('click', () => {
+                                activeVoicingIdx = vIdx;
+                                playChord(vObj.notes, noteButtons);
+                                renderVoicingVisuals();
+                            });
+
+                            strip.appendChild(miniCard);
                         });
 
-                        strip.appendChild(miniCard);
-                    });
+                        visualsContainer.appendChild(strip);
+                    }
 
-                    visualsContainer.appendChild(strip);
-
-                    const staffWrap = document.createElement('div');
-                    staffWrap.className = 'all-positions-staff-wrap';
-                    const staffLabel = document.createElement('span');
-                    staffLabel.className = 'visual-box-label';
-                    staffLabel.textContent = `Partitura — Posición ${activeVoicingIdx + 1} (${tuning.clefLabel})`;
-                    staffWrap.appendChild(staffLabel);
-                    staffWrap.appendChild(createStaffSVG(voicingObj.notes, {
-                        groupClass: groupKey,
-                        getNoteSpelling,
-                        onNoteClick: (noteInfo, el) => playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo)
-                    }));
-                    visualsContainer.appendChild(staffWrap);
+                    if (showStaff) {
+                        const staffWrap = document.createElement('div');
+                        staffWrap.className = 'all-positions-staff-wrap';
+                        const staffLabel = document.createElement('span');
+                        staffLabel.className = 'visual-box-label';
+                        staffLabel.textContent = `Partitura — Posición ${activeVoicingIdx + 1} (${tuning.clefLabel})`;
+                        staffWrap.appendChild(staffLabel);
+                        staffWrap.appendChild(createStaffSVG(voicingObj.notes, {
+                            groupClass: groupKey,
+                            getNoteSpelling,
+                            onNoteClick: (noteInfo, el) => playAndHighlightMidi(noteInfo.midi, el, 1.1, noteInfo)
+                        }));
+                        visualsContainer.appendChild(staffWrap);
+                    }
                 }
             };
 
@@ -1356,21 +1374,10 @@
         };
 
         const playGroup3 = () => {
-            const onStepScroll = (_, item) => {
-                if (item && item.element && typeof item.element.scrollIntoView === 'function') {
-                    item.element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-                }
-            };
             if (g3Mode === 'harmonic') {
-                playChordSequence(g3GeneratedHarmonic, g3HarmonicRhythmSelect.value, {
-                    loop: g3Loop,
-                    onStep: onStepScroll
-                });
+                playChordSequence(g3GeneratedHarmonic, g3HarmonicRhythmSelect.value, { loop: g3Loop });
             } else {
-                playSequence(g3GeneratedMelodic, rhythmSelect.value, {
-                    loop: g3Loop,
-                    onStep: onStepScroll
-                });
+                playSequence(g3GeneratedMelodic, rhythmSelect.value, { loop: g3Loop });
             }
         };
 
@@ -1466,6 +1473,7 @@
                 if (saved.tuning) tuningSelect.value = saved.tuning;
                 if (saved.voicing) triadVoicingSelect.value = saved.voicing;
                 if (saved.labelDisplay) labelDisplaySelect.value = saved.labelDisplay;
+                if (saved.visualDisplay && visualDisplaySelect) visualDisplaySelect.value = saved.visualDisplay;
                 if (saved.positionsView) positionsViewSelect.value = saved.positionsView;
                 if (typeof saved.showFingering === 'boolean') showFingering = saved.showFingering;
                 if (saved.instrument) instrumentSelect.value = saved.instrument;
@@ -1482,6 +1490,7 @@
             setActiveTuning(tuningSelect.value);
             currentGmcPairings = triadVoicingSelect.value === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS;
             labelDisplayMode = labelDisplaySelect.value;
+            visualDisplayMode = visualDisplaySelect ? visualDisplaySelect.value : 'both';
             positionsViewMode = positionsViewSelect.value;
             updateFingeringButtonUI();
             setInstrument(instrumentSelect.value);
@@ -1538,6 +1547,17 @@
                 renderAllNotes();
                 saveSettings();
             });
+
+            if (visualDisplaySelect) {
+                visualDisplaySelect.addEventListener('change', (e) => {
+                    visualDisplayMode = e.target.value;
+                    if (currentSelectedPairingIndex > -1 && compressedNotes.length === 6) {
+                        renderPairing(currentGmcPairings[currentSelectedPairingIndex]);
+                    }
+                    if (jazzController) jazzController.refresh();
+                    saveSettings();
+                });
+            }
 
             positionsViewSelect.addEventListener('change', (e) => {
                 positionsViewMode = e.target.value;
@@ -1674,6 +1694,7 @@
                     getVoicing: () => triadVoicingSelect.value,
                     getShowFingering: () => showFingering,
                     getLabelDisplayMode: () => labelDisplayMode,
+                    getVisualDisplayMode: () => visualDisplayMode,
                     getBpm: () => parseInt(bpmSlider.value, 10) || 110,
                     setBpmExternal: (newBpm) => {
                         bpmSlider.value = String(newBpm);
