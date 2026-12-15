@@ -309,6 +309,18 @@
             el.classList.remove('sounding-exact', 'sounding-pitch');
             el.classList.add(cls);
 
+            if (isExact) {
+                const scroller = document.getElementById(containerId);
+                if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+                    const elRect = el.getBoundingClientRect();
+                    const scRect = scroller.getBoundingClientRect();
+                    if (elRect.left < scRect.left + 28 || elRect.right > scRect.right - 28) {
+                        const targetLeft = scroller.scrollLeft + (elRect.left - scRect.left) - scRect.width / 2 + elRect.width / 2;
+                        scroller.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+                    }
+                }
+            }
+
             const timer = setTimeout(() => {
                 el.classList.remove('sounding-exact', 'sounding-pitch');
                 soundingTimers.delete(el);

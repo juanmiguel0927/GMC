@@ -696,27 +696,36 @@
 
             const notesDiv = document.createElement('div');
             notesDiv.className = 'inversion-notes-row';
-            const noteButtons = [];
-            orderedNotes.forEach((note, nIdx) => {
-                const noteBtn = document.createElement('button');
-                noteBtn.type = 'button';
-                noteBtn.className = `note-circle ${groupKey}-note`;
-                noteBtn.dataset.note = note;
-                setNoteCircleContent(noteBtn, note);
-                noteBtn.addEventListener('click', () => {
-                    const nObj = playableVoicings[activeVoicingIdx].notes[nIdx];
-                    playAndHighlightMidi(nObj.midi, noteBtn, 1.05, nObj);
-                });
-                notesDiv.appendChild(noteBtn);
-                noteButtons.push(noteBtn);
-            });
+            let noteButtons = [];
             card.appendChild(notesDiv);
+
+            const renderNoteCirclesForVoicing = (voicingObj) => {
+                notesDiv.innerHTML = '';
+                noteButtons = [];
+                const activeNotes = (voicingObj && voicingObj.notes && voicingObj.notes.length === 3)
+                    ? voicingObj.notes
+                    : orderedNotes.map((n, i) => ({ note: n, midi: 60 + i, string: -1, fret: -1 }));
+
+                activeNotes.forEach((nObj) => {
+                    const noteBtn = document.createElement('button');
+                    noteBtn.type = 'button';
+                    noteBtn.className = `note-circle ${groupKey}-note`;
+                    noteBtn.dataset.note = nObj.note;
+                    setNoteCircleContent(noteBtn, nObj.note);
+                    noteBtn.addEventListener('click', () => {
+                        playAndHighlightMidi(nObj.midi, noteBtn, 1.05, nObj);
+                    });
+                    notesDiv.appendChild(noteBtn);
+                    noteButtons.push(noteBtn);
+                });
+            };
 
             const visualsContainer = document.createElement('div');
             card.appendChild(visualsContainer);
 
             const renderVoicingVisuals = () => {
                 const voicingObj = playableVoicings[activeVoicingIdx];
+                renderNoteCirclesForVoicing(voicingObj);
                 if (posLabel) {
                     posLabel.textContent = `Pos ${activeVoicingIdx + 1}/${playableVoicings.length}`;
                 }
@@ -1347,10 +1356,21 @@
         };
 
         const playGroup3 = () => {
+            const onStepScroll = (_, item) => {
+                if (item && item.element && typeof item.element.scrollIntoView === 'function') {
+                    item.element.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
+            };
             if (g3Mode === 'harmonic') {
-                playChordSequence(g3GeneratedHarmonic, g3HarmonicRhythmSelect.value, { loop: g3Loop });
+                playChordSequence(g3GeneratedHarmonic, g3HarmonicRhythmSelect.value, {
+                    loop: g3Loop,
+                    onStep: onStepScroll
+                });
             } else {
-                playSequence(g3GeneratedMelodic, rhythmSelect.value, { loop: g3Loop });
+                playSequence(g3GeneratedMelodic, rhythmSelect.value, {
+                    loop: g3Loop,
+                    onStep: onStepScroll
+                });
             }
         };
 

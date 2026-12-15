@@ -268,10 +268,13 @@
 
     const getChordMidiNotes = (orderedNotes, voicing = 'closed', baseMidi = 52) => {
         if (!orderedNotes || orderedNotes.length === 0) return [];
+        const notesToBuild = (voicing === 'open' && orderedNotes.length === 3)
+            ? orderedNotes
+            : orderedNotes;
         const midis = [];
         let prevMidi = null;
 
-        orderedNotes.forEach((note, idx) => {
+        notesToBuild.forEach((note, idx) => {
             const pc = getPitchClass(note);
             let midi;
             if (idx === 0) {
@@ -285,13 +288,17 @@
                 while (midi <= prevMidi) {
                     midi += 12;
                 }
-                if (voicing === 'open' && idx === 2 && (midi - midis[0]) < 13) {
-                    midi += 12;
-                }
             }
             midis.push(midi);
             prevMidi = midi;
         });
+
+        // For Drop-2 open voicings, verify m1-m0 < 12, m2-m1 < 12, and m2-m0 > 12
+        if (voicing === 'open' && midis.length === 3 && (midis[2] - midis[0]) <= 12) {
+            // Convert closed [n0, n1, n2] to true Drop-2 by dropping 2nd voice (middle) down 1 octave
+            const dropped = [midis[1] - 12, midis[0], midis[2]];
+            return dropped;
+        }
 
         return midis;
     };

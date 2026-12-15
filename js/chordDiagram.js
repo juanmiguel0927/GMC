@@ -122,11 +122,12 @@
         if (!orderedNotes || orderedNotes.length !== 3) return [];
 
         if (voicing === 'mixed') {
+            // Closed order is [n0, n1, n2]. True Drop-2 (2nd voice down 1 octave) with the same bass n0 is [n0, n2, n1]!
+            const openOrder = [orderedNotes[0], orderedNotes[2], orderedNotes[1]];
             const closedList = findGuitarVoicings(orderedNotes, 'closed', options).map(v => ({ ...v, voicingType: 'Cerrado' }));
-            const openList = findGuitarVoicings(orderedNotes, 'open', options).map(v => ({ ...v, voicingType: 'Abierto' }));
+            const openList = findGuitarVoicings(openOrder, 'open', options).map(v => ({ ...v, voicingType: 'Abierto' }));
             const merged = [];
             const seen = new Set();
-            // Interleave closed and open so both are represented cleanly
             const maxLen = Math.max(closedList.length, openList.length);
             for (let i = 0; i < maxLen; i++) {
                 if (closedList[i] && !seen.has(closedList[i].key)) {
@@ -172,6 +173,19 @@
                         const m2 = openMidis[s2] + f2;
                         if (m2 <= m1) return;
 
+                        const iv1 = m1 - m0;
+                        const iv2 = m2 - m1;
+                        const pitchSpan = m2 - m0;
+
+                        if (voicing === 'open') {
+                            // True Drop-2 (Open) triad: moving the 2nd voice down 1 octave guarantees:
+                            // 0 < (m1 - m0) < 12, 0 < (m2 - m1) < 12, and 12 < (m2 - m0) < 24!
+                            if (iv1 <= 0 || iv1 >= 12 || iv2 <= 0 || iv2 >= 12 || pitchSpan <= 12 || pitchSpan >= 24) return;
+                        } else {
+                            // True Closed triad: all 3 voices strictly within 1 octave (m2 - m0 < 12)
+                            if (iv1 <= 0 || iv2 <= 0 || pitchSpan >= 12) return;
+                        }
+
                         const allFrets = [f0, f1, f2];
                         const fretted = allFrets.filter(f => f > 0);
                         const minF = fretted.length ? Math.min(...fretted) : 0;
@@ -180,7 +194,6 @@
 
                         if (span > 4 || maxF > 15) return;
 
-                        const pitchSpan = m2 - m0;
                         const avgMidi = (m0 + m1 + m2) / 3;
                         let score = span * 6 + setOrder * 2;
                         if (minF >= 1 && maxF <= 12) score -= 4;
@@ -200,11 +213,9 @@
                         }
 
                         if (voicing === 'open') {
-                            if (pitchSpan >= 12 && pitchSpan <= 22) score -= 8;
-                            if (pitchSpan < 10) score += 12;
+                            if (pitchSpan >= 14 && pitchSpan <= 20) score -= 6;
                         } else {
-                            if (pitchSpan <= 12) score -= 8;
-                            if (pitchSpan > 15) score += 12;
+                            if (pitchSpan <= 11) score -= 6;
                         }
 
                         const frets = [null, null, null, null, null, null];

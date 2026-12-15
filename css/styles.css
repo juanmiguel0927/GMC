@@ -2116,3 +2116,74 @@ body {
         justify-content: center;
     }
 }
+
+/* ==================== HIGH-CONTRAST LIVE PLAYBACK HIGHLIGHTS ==================== */
+.jazz-bar-card.is-active {
+    background: linear-gradient(135deg, #0284c7, #1d4ed8);
+    border-color: #f59e0b;
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(2, 132, 199, 0.38);
+}
+
+.jazz-bar-card.is-active .jazz-bar-num,
+.jazz-bar-card.is-active .jazz-bar-symbol,
+.jazz-bar-card.is-active .jazz-bar-mode {
+    color: #ffffff;
+}
+
+.jazz-bar-card.is-playing-now {
+    background: linear-gradient(135deg, #ea580c, #dc2626);
+    border: 2.5px solid #fde047;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.35), 0 8px 22px rgba(220, 38, 38, 0.42);
+    transform: translateY(-2px) scale(1.03);
+}
+
+.jazz-pair-card.is-sounding-group {
+    border: 3px solid #ea580c !important;
+    background: linear-gradient(180deg, rgba(254, 243, 199, 0.72) 0%, var(--bg-subcard) 100%);
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.28), 0 10px 24px rgba(234, 88, 12, 0.22);
+    transform: translateY(-3px);
+}
+
+[data-theme="dark"] .jazz-pair-card.is-sounding-group {
+    border: 3px solid #facc15 !important;
+    background: linear-gradient(180deg, rgba(250, 204, 21, 0.16) 0%, var(--bg-subcard) 100%);
+    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.3), 0 10px 26px rgba(250, 204, 21, 0.22);
+}
+
+.sounding-live-pill {
+    display: inline-flex;
+    align-items: center;
+    background: #ea580c;
+    color: #ffffff;
+    font-size: 0.62rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    padding: 0.14rem 0.48rem;
+    border-radius: 999px;
+    margin-left: 0.25rem;
+    animation: livePulse 1s ease-in-out infinite;
+}
+
+[data-theme="dark"] .sounding-live-pill {
+    background: #facc15;
+    color: #0f172a;
+}
+
+@keyframes livePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.78; transform: scale(1.06); }
+}
+
+.g3-chord-card.active-note {
+    border: 3px solid #ea580c !important;
+    background: rgba(254, 243, 199, 0.78);
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.32), 0 8px 20px rgba(234, 88, 12, 0.25);
+    transform: translateY(-3px) scale(1.03);
+}
+
+[data-theme="dark"] .g3-chord-card.active-note {
+    border: 3px solid #facc15 !important;
+    background: rgba(250, 204, 21, 0.18);
+    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.32);
+}

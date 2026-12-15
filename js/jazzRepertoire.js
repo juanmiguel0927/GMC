@@ -381,9 +381,14 @@
             });
         };
 
-        const updateChartHighlight = () => {
+        const updateChartHighlight = (autoScroll = false) => {
             chartGridEl.querySelectorAll('.jazz-bar-card').forEach((el, idx) => {
-                el.classList.toggle('is-active', idx === activeBarIdx);
+                const isAct = idx === activeBarIdx;
+                el.classList.toggle('is-active', isAct);
+                el.classList.toggle('is-playing-now', isAct && isPlaying);
+                if (isAct && autoScroll && typeof el.scrollIntoView === 'function') {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
             });
         };
 
@@ -463,10 +468,16 @@
             }
         };
 
-        const highlightActiveCard = (cardNum) => {
+        const highlightActiveCard = (cardNum, autoScroll = false) => {
             activeCardNum = cardNum;
             livePairContainerEl.querySelectorAll('.jazz-pair-card').forEach(el => {
-                el.classList.toggle('is-sounding-group', Number(el.dataset.groupNum) === cardNum);
+                const isSounding = Number(el.dataset.groupNum) === cardNum;
+                el.classList.toggle('is-sounding-group', isSounding);
+                const pill = el.querySelector('.sounding-live-pill');
+                if (pill) pill.classList.toggle('hidden', !isSounding);
+                if (isSounding && autoScroll && typeof el.scrollIntoView === 'function') {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                }
             });
             const entry = solvedChain[activeBarIdx];
             if (entry) {
@@ -508,14 +519,14 @@
             const stepMs = Math.max(540, (60 / getBpm()) * 1000 * 1.35);
 
             // Triad 1: Current G1 (Card 1)
-            highlightActiveCard(1);
+            highlightActiveCard(1, true);
             playBassNote(entry.bar.bassMidi, 1.0);
             playChord(entry.g1.voicing.notes);
             entry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
 
             // Triad 2: Current G2 (Card 2)
             const t1 = setTimeout(() => {
-                highlightActiveCard(2);
+                highlightActiveCard(2, true);
                 playChord(entry.g2.voicing.notes);
                 entry.g2.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
             }, stepMs);
@@ -523,7 +534,7 @@
             // Triad 3: Next bar G1 (Card 3 — now visibly displayed!)
             const t2 = setTimeout(() => {
                 if (nextEntry) {
-                    highlightActiveCard(3);
+                    highlightActiveCard(3, true);
                     playBassNote(nextEntry.bar.bassMidi, 1.1);
                     playChord(nextEntry.g1.voicing.notes);
                     nextEntry.g1.voicing.notes.forEach(n => highlightSoundedNote(fretboardContainerId, { ...n, durationMs: stepMs }));
@@ -590,6 +601,7 @@
                     <span class="jazz-pair-title">
                         <span class="group-dot ${dotCls}"></span>
                         ${title}
+                        <span class="sounding-live-pill ${activeCardNum === cardNum ? '' : 'hidden'}">▶ SONANDO</span>
                     </span>
                 `;
 
@@ -689,6 +701,7 @@
                 playBtn.textContent = '▶ Reproducir';
                 playBtn.classList.remove('active-toggle');
             }
+            updateChartHighlight(false);
             renderBeatDots(0);
         };
 
@@ -708,6 +721,7 @@
             if (beatInBar === 1) {
                 activeCardNum = 1;
                 renderActiveBar(false);
+                updateChartHighlight(true);
             }
             renderBeatDots(beatInBar);
 
@@ -716,7 +730,7 @@
             }
 
             if (beatInBar === 1) {
-                highlightActiveCard(1);
+                highlightActiveCard(1, true);
                 playBassNote(bar.bassMidi, (quarterMs / 1000) * 1.85);
                 g1.voicing.notes.forEach((n, i) => {
                     triggerMidiNote(n.midi, (quarterMs / 1000) * 1.75, i * 0.024);
@@ -725,7 +739,7 @@
             } else if (beatInBar === 2 && currentTune.feel === 'swing') {
                 playBassNote(bar.bassMidi + 4, (quarterMs / 1000) * 0.9);
             } else if (beatInBar === 3) {
-                highlightActiveCard(2);
+                highlightActiveCard(2, true);
                 playBassNote(bar.bassMidi + 7, (quarterMs / 1000) * 1.7);
                 const offsetSec = currentTune.feel === 'bossa' ? (quarterMs / 1000) * 0.25 : 0;
                 g2.voicing.notes.forEach((n, i) => {
