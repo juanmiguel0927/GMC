@@ -40,7 +40,7 @@
             createChordDiagramSVG,
             createMelodicZoneDiagramSVG
         } = GMC.chordDiagram;
-        const { createStaffSVG } = GMC.notation;
+        const { createStaffSVG, highlightStaffNote } = GMC.notation;
         const { createFretboard, updateFretboard, highlightSoundedNote } = GMC.fretboard;
 
         const SETTINGS_KEY = 'gmc_settings_v4';
@@ -356,9 +356,10 @@
             return { min: 4, max: 8, label: 'Zona 2 (4–8)' };
         };
 
-        // ==================== LIVE FRETBOARD SOUND SYNC ====================
+        // ==================== LIVE FRETBOARD & STAFF SOUND SYNC ====================
         const handleNoteSounded = (payload) => {
             highlightSoundedNote('fretboard-container', payload);
+            highlightStaffNote(payload.midi, payload.durationMs || 750);
 
             recentSoundedMidis.add(payload.midi);
             const sortedMidis = Array.from(recentSoundedMidis).sort((a, b) => a - b);

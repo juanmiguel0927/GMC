@@ -98,7 +98,7 @@
             triggerMidiNote
         } = GMC.audio;
         const { findGuitarVoicings, createChordDiagramSVG } = GMC.chordDiagram;
-        const { createStaffSVG } = GMC.notation;
+        const { createStaffSVG, highlightStaffNote } = GMC.notation;
         const { createFretboard, updateFretboard, highlightSoundedNote } = GMC.fretboard;
 
         const STYLES = (GMC.jazzData && GMC.jazzData.JAZZ_STYLES) || [];
@@ -899,6 +899,7 @@
                 g1.voicing.notes.forEach((n, i) => {
                     triggerMidiNote(n.midi, (quarterMs / 1000) * 1.75, i * 0.024);
                     highlightSoundedNote(fretboardContainerId, { ...n, durationMs: quarterMs * 1.7 });
+                    highlightStaffNote(n.midi, quarterMs * 1.7, livePairContainerEl);
                 });
             } else if (beatInBar === 2 && currentTune.feel === 'swing') {
                 playBassNote(bar.bassMidi + 4, (quarterMs / 1000) * 0.9);
@@ -909,6 +910,7 @@
                 g2.voicing.notes.forEach((n, i) => {
                     triggerMidiNote(n.midi, (quarterMs / 1000) * 1.7, offsetSec + i * 0.024);
                     highlightSoundedNote(fretboardContainerId, { ...n, durationMs: quarterMs * 1.7 });
+                    highlightStaffNote(n.midi, quarterMs * 1.7, livePairContainerEl);
                 });
             } else if (beatInBar === 4 && (currentTune.feel === 'swing' || currentTune.feel === 'bossa')) {
                 const approachMidi = nextEntry ? nextEntry.bar.bassMidi - 1 : bar.bassMidi + 5;

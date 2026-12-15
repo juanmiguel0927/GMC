@@ -680,9 +680,18 @@ body {
 }
 
 .chord-dot-group.active-note circle,
-.staff-note-group.active-note ellipse {
+.staff-note-group.active-note ellipse,
+.staff-note-group.sounding-staff-note ellipse {
     fill: #facc15 !important;
-    stroke: #fef08a !important;
+    stroke: #ea580c !important;
+    stroke-width: 2.5px !important;
+    filter: drop-shadow(0 0 6px rgba(234, 88, 12, 0.95));
+}
+
+[data-theme="dark"] .staff-note-group.active-note ellipse,
+[data-theme="dark"] .staff-note-group.sounding-staff-note ellipse {
+    stroke: #ffffff !important;
+    filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.95));
 }
 
 .custom-presets-bar {

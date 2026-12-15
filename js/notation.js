@@ -6,6 +6,25 @@
     const LETTER_TO_DIATONIC = { C: 0, D: 1, E: 2, F: 3, G: 4, A: 5, B: 6 };
     const LETTER_TO_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
+    const staffTimers = new WeakMap();
+
+    const highlightStaffNote = (midi, durationMs = 750, rootEl = document) => {
+        if (typeof midi !== 'number') return;
+        const scope = rootEl || document;
+        const matches = scope.querySelectorAll(`.staff-note-group[data-midi='${midi}']`);
+        matches.forEach(el => {
+            const prev = staffTimers.get(el);
+            if (prev) clearTimeout(prev);
+            el.classList.remove('sounding-staff-note');
+            el.classList.add('sounding-staff-note');
+            const timer = setTimeout(() => {
+                el.classList.remove('sounding-staff-note');
+                staffTimers.delete(el);
+            }, durationMs);
+            staffTimers.set(el, timer);
+        });
+    };
+
     const svgEl = (tag, attrs = {}) => {
         const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
         Object.keys(attrs).forEach(k => el.setAttribute(k, attrs[k]));
@@ -198,7 +217,11 @@
 
         // Noteheads
         parsed.forEach(n => {
-            const g = svgEl('g', { class: 'staff-note-group', style: 'cursor:pointer' });
+            const g = svgEl('g', {
+                class: 'staff-note-group',
+                'data-midi': String(n.midi),
+                style: 'cursor:pointer'
+            });
             const head = svgEl('ellipse', {
                 cx: n.x,
                 cy: n.y,
@@ -227,6 +250,7 @@
     };
 
     GMC.notation = {
-        createStaffSVG
+        createStaffSVG,
+        highlightStaffNote
     };
 })(window);
