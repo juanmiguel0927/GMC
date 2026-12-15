@@ -76,6 +76,8 @@
 
         const {
             SCALE_TYPES,
+            SHARP_NOTES,
+            NOTES_CHROMATIC,
             CLOSED_GMC_PAIRINGS,
             OPEN_GMC_PAIRINGS,
             getActiveTuning
@@ -85,6 +87,7 @@
             getDefaultSpellingsForScale,
             getIntervalLabel,
             findCanonicalNote,
+            getPitchClass,
             applyInversion
         } = GMC.theory;
         const {
@@ -103,6 +106,7 @@
         // DOM Elements
         const styleSelect = document.getElementById('jazzStyleSelect');
         const tuneSelect = document.getElementById('jazzTuneSelect');
+        const keySelect = document.getElementById('jazzKeySelect');
         const comboSelect = document.getElementById('jazzComboSelect');
         const zoneSelect = document.getElementById('jazzZoneSelect');
         const octaveSelect = document.getElementById('jazzOctaveSelect');
@@ -128,8 +132,31 @@
 
         if (!styleSelect || !tuneSelect || !chartGridEl || STYLES.length === 0) return null;
 
+        const TRANSPOSE_KEYS = [
+            { pc: 0, label: 'Do (C)', preferFlats: false },
+            { pc: 1, label: 'Re♭ (D♭)', preferFlats: true },
+            { pc: 2, label: 'Re (D)', preferFlats: false },
+            { pc: 3, label: 'Mi♭ (E♭)', preferFlats: true },
+            { pc: 4, label: 'Mi (E)', preferFlats: false },
+            { pc: 5, label: 'Fa (F)', preferFlats: true },
+            { pc: 6, label: 'Fa# / Sol♭ (F#)', preferFlats: false },
+            { pc: 7, label: 'Sol (G)', preferFlats: false },
+            { pc: 8, label: 'La♭ (A♭)', preferFlats: true },
+            { pc: 9, label: 'La (A)', preferFlats: false },
+            { pc: 10, label: 'Si♭ (B♭)', preferFlats: true },
+            { pc: 11, label: 'Si (B)', preferFlats: false }
+        ];
+
+        const SPANISH_KEY_PREFIXES = [
+            ['Do#', 1], ['Re♭', 1], ['Reb', 1], ['Re#', 3], ['Mi♭', 3], ['Mib', 3],
+            ['Fa#', 6], ['Sol♭', 6], ['Solb', 6], ['Sol#', 8], ['La♭', 8], ['Lab', 8],
+            ['La#', 10], ['Si♭', 10], ['Sib', 10],
+            ['Do', 0], ['Re', 2], ['Mi', 4], ['Fa', 5], ['Sol', 7], ['La', 9], ['Si', 11]
+        ];
+
         let currentStyle = STYLES[0];
         let currentTune = currentStyle.tunes[0];
+        let currentKeySelection = 'original'; // 'original' | '0'..'11'
         let currentComboMode = '0';      // '0'..'9' exclusive, or 'mix'
         let currentOctaveShift = 0;      // -1 | 0 | 1
         let currentFretboardMode = 'sounding'; // 'sounding' | 'pair' | 'all'
@@ -196,6 +223,84 @@
             return cands;
         };
 
+        const extractTuneBasePc = (tune) => {
+            if (tune && tune.keyLabel) {
+                for (const [prefix, pc] of SPANISH_KEY_PREFIXES) {
+                    if (tune.keyLabel.startsWith(prefix)) return pc;
+                }
+            }
+            if (tune && tune.bars && tune.bars[0]) {
+                return getPitchClass(tune.bars[0].root);
+            }
+            return 0;
+        };
+
+        const getTranspositionInfo = () => {
+            const basePc = extractTuneBasePc(currentTune);
+            if (currentKeySelection === 'original') {
+                return { shift: 0, preferFlats: null, label: currentTune.keyLabel };
+            }
+            const targetPc = parseInt(currentKeySelection, 10);
+            if (Number.isNaN(targetPc)) {
+                return { shift: 0, preferFlats: null, label: currentTune.keyLabel };
+            }
+            let shift = (targetPc - basePc + 12) % 12;
+            if (shift > 6) shift -= 12; // Normalize to -5..+6 semitones
+            const keyMeta = TRANSPOSE_KEYS.find(k => k.pc === targetPc) || TRANSPOSE_KEYS[0];
+            const shiftTag = shift === 0 ? '' : ` (${shift > 0 ? '+' : ''}${shift} st)`;
+            return {
+                shift,
+                preferFlats: keyMeta.preferFlats,
+                label: `${keyMeta.label}${shiftTag}`
+            };
+        };
+
+        const transposeBar = (bar, shift, preferFlats) => {
+            if (!shift) return bar;
+            const oldPc = getPitchClass(bar.root);
+            const newPc = (oldPc + shift + 12) % 12;
+            const newRootCanonical = SHARP_NOTES[newPc];
+            const noteInfo = NOTES_CHROMATIC[newPc];
+            const newRootDisplay = preferFlats ? noteInfo.flat : noteInfo.sharp;
+            const newSymbol = bar.symbol.replace(/^[A-G][#b♭]?/, newRootDisplay);
+
+            let newBass = bar.bassMidi + shift;
+            while (newBass < 40) newBass += 12;
+            while (newBass > 51) newBass -= 12;
+
+            const newCompMidis = (bar.compMidis || []).map(m => {
+                let nm = m + shift;
+                while (nm < 52) nm += 12;
+                while (nm > 71) nm -= 12;
+                return nm;
+            }).sort((a, b) => a - b);
+
+            return {
+                ...bar,
+                root: newRootCanonical,
+                symbol: newSymbol,
+                bassMidi: newBass,
+                compMidis: newCompMidis
+            };
+        };
+
+        const populateKeySelector = () => {
+            if (!keySelect) return;
+            keySelect.innerHTML = '';
+            const origOpt = document.createElement('option');
+            origOpt.value = 'original';
+            origOpt.textContent = `Original (${currentTune.keyLabel})`;
+            keySelect.appendChild(origOpt);
+
+            TRANSPOSE_KEYS.forEach(k => {
+                const opt = document.createElement('option');
+                opt.value = String(k.pc);
+                opt.textContent = k.label;
+                keySelect.appendChild(opt);
+            });
+            keySelect.value = currentKeySelection;
+        };
+
         const solveVoiceLeadingChain = () => {
             const voicingMode = getVoicing();
             const zoneRange = parseZone(zoneSelect.value);
@@ -203,10 +308,12 @@
             const isMix = currentComboMode === 'mix';
             const exclusiveIdx = isMix ? 0 : Math.max(0, Math.min(9, parseInt(currentComboMode, 10) || 0));
             const candidateIndices = isMix ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] : [exclusiveIdx];
+            const { shift, preferFlats } = getTranspositionInfo();
+            const activeBars = currentTune.bars.map(b => transposeBar(b, shift, preferFlats));
 
             const chain = [];
 
-            currentTune.bars.forEach((bar, barIdx) => {
+            activeBars.forEach((bar, barIdx) => {
                 const fullScale = generateScale(bar.root, bar.scaleType);
                 const compressed = fullScale.slice(1);
                 const { spellings } = getDefaultSpellingsForScale(bar.root, bar.scaleType);
@@ -830,9 +937,10 @@
                     ? 'Todas combinadas (Enlace Óptimo)'
                     : `Exclusiva #${parseInt(currentComboMode, 10) + 1}`;
                 const octLabel = currentOctaveShift === -1 ? 'Grave (-1 Oct)' : (currentOctaveShift === 1 ? 'Aguda (+1 Oct)' : 'Media');
+                const keyInfo = getTranspositionInfo();
                 tuneMetaEl.innerHTML = `
                     <span class="jazz-style-pill">${currentStyle.shortName}</span>
-                    <span class="jazz-key-pill">${currentTune.keyLabel}</span>
+                    <span class="jazz-key-pill">${keyInfo.label}</span>
                     <span class="jazz-bpm-pill">${currentTune.defaultBpm} BPM</span>
                     <span class="jazz-key-pill">GMC: ${comboLabel}</span>
                     <span class="jazz-key-pill">Octava: ${octLabel}</span>
@@ -847,6 +955,8 @@
         const loadTune = (tuneId, updateBpm = true) => {
             stopPlayback();
             currentTune = currentStyle.tunes.find(t => t.id === tuneId) || currentStyle.tunes[0];
+            currentKeySelection = 'original';
+            populateKeySelector();
             activeBarIdx = 0;
             activeCardNum = 1;
             currentBeat = 0;
@@ -879,6 +989,15 @@
 
         styleSelect.addEventListener('change', (e) => loadStyle(e.target.value, true));
         tuneSelect.addEventListener('change', (e) => loadTune(e.target.value, true));
+        if (keySelect) {
+            keySelect.addEventListener('change', (e) => {
+                stopPlayback();
+                currentKeySelection = e.target.value;
+                activeBarIdx = 0;
+                activeCardNum = 1;
+                recomputeAndRender();
+            });
+        }
         comboSelect.addEventListener('change', (e) => {
             currentComboMode = e.target.value;
             recomputeAndRender();
