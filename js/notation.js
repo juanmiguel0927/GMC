@@ -91,67 +91,18 @@
             'stroke-width': '1.5'
         }));
 
-        // Engraved Calligraphic Treble Clef (Clave de Sol)
-        // Precisely aligned to the 2nd line from bottom (G4 = bottomLineY - lineSpacing = 96.5)
-        // Staff lines: L5=62.0, L4=73.5, L3=85.0, L2(Sol)=96.5, L1=108.0
-        const clefGroup = svgEl('g', {
-            class: 'staff-clef-fill'
+        // Authentic Steinberg Bravura SMuFL gClef8vb (U+E052)
+        // Per SMuFL spec: 1em = 4 staff spaces (4 * 11.5 = 46px) and baseline y = 2nd line (G4 = 96.5)
+        const smuflSize = lineSpacing * 4; // 46px
+        const gLineY = bottomLineY - lineSpacing; // 96.5 (exact 2nd line = Sol / G4)
+        const clefText = svgEl('text', {
+            x: staffLeft + 7,
+            y: gLineY,
+            class: 'staff-clef-smufl',
+            'font-size': String(smuflSize)
         });
-
-        // Main calligraphic G-clef body (starts & coils around 2nd line y=96.5)
-        clefGroup.appendChild(svgEl('path', {
-            d: [
-                // Start at inner spiral terminal on 2nd line (G4: x=33.5, y=96.5)
-                'M 34.0 100.8',
-                // Inner curl: wraps closely around 2nd line (y=96.5), rising toward 3rd line (y=85.0)
-                'C 30.2 100.2, 28.4 96.6, 29.5 92.6',
-                'C 30.6 88.6, 34.4 86.2, 38.4 87.2',
-                'C 42.6 88.3, 45.2 92.6, 44.6 97.4',
-                'C 43.9 103.0, 38.8 107.6, 32.6 107.6',
-                // Left outer belly sweeping up from 1st line (y=108) past 3rd & 4th lines
-                'C 25.0 107.6, 20.6 101.2, 21.4 93.4',
-                'C 22.3 84.4, 29.8 77.6, 35.4 70.6',
-                'C 39.2 65.8, 41.4 60.4, 41.2 54.6',
-                'C 41.0 48.2, 38.6 43.6, 36.2 43.4',
-                'C 33.4 43.2, 31.2 48.8, 31.6 56.2',
-                // Central stem descending straight through the 2nd-line spiral to bottom tail
-                'L 36.8 117.2',
-                'C 37.2 121.6, 34.2 124.8, 30.0 124.8',
-                'C 26.6 124.8, 24.4 122.4, 24.6 119.4',
-                'C 24.8 116.8, 27.0 115.2, 29.4 115.6',
-                'C 31.4 116.0, 32.6 117.8, 32.0 119.8',
-                'C 31.6 121.2, 30.2 122.0, 28.8 121.8',
-                'C 29.6 123.0, 31.4 123.4, 33.0 122.4',
-                'C 34.8 121.2, 35.4 119.0, 35.1 116.4',
-                // Return up central stem (creating calligraphic thickness)
-                'L 30.0 56.6',
-                'C 29.4 49.4, 31.6 40.8, 36.6 40.8',
-                'C 40.8 40.8, 43.6 47.2, 43.6 54.4',
-                'C 43.6 61.8, 40.4 68.4, 35.8 74.0',
-                'C 30.2 80.8, 24.8 86.4, 24.2 93.8',
-                'C 23.6 100.2, 27.2 105.0, 32.8 105.2',
-                'C 37.6 105.4, 41.4 101.8, 41.8 97.2',
-                'C 42.2 93.4, 39.9 90.2, 36.8 89.8',
-                'C 33.6 89.4, 31.4 91.6, 31.2 94.6',
-                'C 31.0 97.2, 32.4 99.2, 34.6 99.6',
-                'Z'
-            ].join(' ')
-        }));
-        svg.appendChild(clefGroup);
-
-        // Guitar 8vb indicator cleanly below the clef tail
-        const octText = svgEl('text', {
-            x: 33,
-            y: bottomLineY + 29,
-            'text-anchor': 'middle',
-            class: 'staff-oct-label',
-            'font-size': '10',
-            'font-style': 'italic',
-            'font-weight': '700',
-            'font-family': 'Inter, system-ui, sans-serif'
-        });
-        octText.textContent = '8';
-        svg.appendChild(octText);
+        clefText.textContent = '\uE052'; // SMuFL gClef8vb (Clave de Sol 8vb editorial)
+        svg.appendChild(clefText);
 
         if (!voicingNotes || voicingNotes.length === 0) return svg;
 
@@ -232,17 +183,16 @@
             }
             lastAccStep = n.staffStep;
 
-            const accX = baseNoteX - 18 - accColumn * 12;
+            const accX = baseNoteX - 19 - accColumn * 12;
             const accText = svgEl('text', {
                 x: accX,
-                y: n.y + 5,
+                y: n.y,
                 'text-anchor': 'middle',
                 fill: accentColor,
-                'font-size': '15',
-                'font-weight': '800',
-                'font-family': 'Inter, system-ui, sans-serif'
+                class: 'staff-accidental-smufl',
+                'font-size': String(smuflSize)
             });
-            accText.textContent = n.accidental === '#' ? '♯' : '♭';
+            accText.textContent = n.accidental === '#' ? '\uE262' : '\uE260';
             svg.appendChild(accText);
         });
 

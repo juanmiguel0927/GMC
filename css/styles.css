@@ -1,3 +1,11 @@
+@font-face {
+    font-family: 'Bravura';
+    src: url('../fonts/Bravura.woff2') format('woff2');
+    font-weight: normal;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root,
 [data-theme="light"] {
     --bg-body-top: #e0f2fe;
@@ -952,7 +960,16 @@ body {
 .staff-line { stroke: var(--staff-line); }
 .staff-barline { stroke: var(--staff-bar); }
 .staff-clef { stroke: var(--staff-clef); }
-.staff-clef-fill { fill: var(--staff-clef); }
+.staff-clef-fill,
+.staff-clef-smufl {
+    fill: var(--staff-clef);
+    font-family: 'Bravura', 'Noto Music', serif;
+    user-select: none;
+}
+.staff-accidental-smufl {
+    font-family: 'Bravura', 'Noto Music', serif;
+    user-select: none;
+}
 .staff-ledger { stroke: var(--staff-bar); }
 .staff-oct-label { fill: var(--text-muted); }
 
