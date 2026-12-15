@@ -178,6 +178,26 @@
         let beatTimer = null;
         let previewTimers = [];
         let arpStepCounter = 0;
+        let lastMelodicMidi = null;
+        let lastExecStyle = null;
+        let execStyleStreak = 0;
+
+        const chooseCombinedStyle = () => {
+            // Musical Markov-like randomness: organic phrasing without monotonous repeats
+            let useArp;
+            if (execStyleStreak >= 2) {
+                useArp = lastExecStyle !== 'arpeggio';
+            } else if (lastExecStyle === null) {
+                useArp = Math.random() < 0.55;
+            } else {
+                const arpProb = lastExecStyle === 'plaque' ? 0.68 : 0.48;
+                useArp = Math.random() < arpProb;
+            }
+            const chosen = useArp ? 'arpeggio' : 'plaque';
+            execStyleStreak = chosen === lastExecStyle ? execStyleStreak + 1 : 1;
+            lastExecStyle = chosen;
+            return useArp;
+        };
 
         const updateStickyPlayModeBadge = (customText = null) => {
             if (!stickyPlayModeEl) return;
@@ -207,14 +227,16 @@
 
             const style = typeof getPlayStyle === 'function' ? getPlayStyle() : 'plaque';
             const pat = typeof getArpPattern === 'function' ? getArpPattern() : '123';
-            const useArp = style === 'arpeggio' || (style === 'combined' && groupNum === 2);
+            const useArp = style === 'arpeggio' || (style === 'combined' && chooseCombinedStyle());
             const cardEl = livePairContainerEl.querySelector(`.jazz-pair-card[data-group-num="${groupNum}"]`) || livePairContainerEl;
             const descBadge = cardEl ? cardEl.querySelector('.jazz-arp-desc-badge') : null;
 
             if (useArp) {
+                // In Combined mode, link melodically by closest note using all 6 permutations when 'mix' is selected
                 const perm = playArpeggio(notes, [], {
                     pattern: pat,
                     stepIdx: arpStepCounter++,
+                    lastMidi: lastMelodicMidi,
                     stepMs: Math.max(95, windowMs / 3.15),
                     stopPrevious: true,
                     silent: muteTriads,
@@ -229,7 +251,11 @@
                     }
                 });
                 if (perm) {
-                    const descText = `♪ Arpegio ${perm.label} · ${perm.desc}`;
+                    if (typeof perm.endMidi === 'number') {
+                        lastMelodicMidi = perm.endMidi;
+                    }
+                    const linkTag = pat === 'mix' ? ' · Enlace melódico' : '';
+                    const descText = `♪ Arpegio ${perm.label} · ${perm.desc}${linkTag}`;
                     if (descBadge) descBadge.textContent = descText;
                     updateStickyPlayModeBadge(`♪ Arp ${perm.label}: ${perm.desc}`);
                 }
@@ -243,6 +269,10 @@
                     highlightSoundedNote(fretboardContainerId, { ...n, durationMs: windowMs * 0.88 });
                     highlightStaffNote(n.midi, windowMs * 0.88, cardEl, null);
                 });
+                // Track top melody note of the plaqué chord so the next arpeggio links from it!
+                if (notes && notes.length > 0) {
+                    lastMelodicMidi = notes[notes.length - 1].midi;
+                }
             }
         };
 
@@ -866,12 +896,13 @@
                 arpDescEl.className = 'jazz-arp-desc-badge';
                 const curStyle = typeof getPlayStyle === 'function' ? getPlayStyle() : 'plaque';
                 const curPat = typeof getArpPattern === 'function' ? getArpPattern() : '123';
-                const isCardArp = curStyle === 'arpeggio' || (curStyle === 'combined' && cardNum === 2);
-                if (isCardArp) {
+                if (curStyle === 'arpeggio') {
                     const pInfo = curPat === 'mix'
-                        ? { label: 'Combinado', desc: 'Alterna las 6 permutaciones (1–2–3 a 3–2–1)' }
+                        ? { label: 'Enlace melódico', desc: 'Elige la permutación por nota más cercana' }
                         : resolveArpPermutation(curPat, 0);
                     arpDescEl.textContent = `♪ Arpegio ${pInfo.label} · ${pInfo.desc}`;
+                } else if (curStyle === 'combined') {
+                    arpDescEl.textContent = '♫+♪ Combinado musical (aleatorio con enlace cercano)';
                 } else {
                     arpDescEl.textContent = '♫ Plaqué · Acorde simultáneo';
                 }
@@ -945,6 +976,9 @@
 
         const stopPlayback = () => {
             isPlaying = false;
+            lastMelodicMidi = null;
+            lastExecStyle = null;
+            execStyleStreak = 0;
             clearPreviewTimers();
             stopAllSequences();
             if (beatTimer) {

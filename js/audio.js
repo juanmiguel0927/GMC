@@ -209,16 +209,37 @@
     };
     const ARP_KEYS = ['123', '132', '213', '231', '312', '321'];
 
-    const resolveArpPermutation = (patternKey = '123', stepIdx = 0) => {
+    const resolveArpPermutation = (patternKey = '123', stepIdx = 0, notesOrMidis = null, lastMidi = null) => {
         if (patternKey === 'mix') {
-            const k = ARP_KEYS[((stepIdx % ARP_KEYS.length) + ARP_KEYS.length) % ARP_KEYS.length];
+            // If we have the current triad notes and the previous melodic MIDI pitch,
+            // choose a musically coherent permutation that links by closest melodic note!
+            if (Array.isArray(notesOrMidis) && notesOrMidis.length === 3 && typeof lastMidi === 'number') {
+                const midis = notesOrMidis.map(n => (typeof n === 'number' ? n : n.midi));
+                const scored = ARP_KEYS.map(k => {
+                    const perm = ARP_PERMUTATIONS[k];
+                    const [i0, i1, i2] = perm.order;
+                    const m0 = midis[i0];
+                    const m1 = midis[i1];
+                    const m2 = midis[i2];
+                    const entryDist = Math.abs(m0 - lastMidi);
+                    // Prefer smooth 1-2 semitone melodic step (or common tone 0) from previous ending note
+                    const entryCost = entryDist === 0 ? 1.4 : (entryDist <= 2 ? entryDist * 0.9 : entryDist * 2.2);
+                    // Favor smoother internal contour + tiny musical jitter so it's organic, not robotic
+                    const internalCost = (Math.abs(m1 - m0) + Math.abs(m2 - m1)) * 0.14;
+                    const jitter = Math.random() * 1.1;
+                    return { key: k, perm, score: entryCost + internalCost + jitter };
+                });
+                scored.sort((a, b) => a.score - b.score);
+                return scored[0].perm;
+            }
+            const k = ARP_KEYS[Math.floor(Math.random() * ARP_KEYS.length)];
             return ARP_PERMUTATIONS[k];
         }
         return ARP_PERMUTATIONS[patternKey] || ARP_PERMUTATIONS['123'];
     };
 
     /**
-     * Plays an arpeggio using any of the 6 permutations (123, 132, 213, 231, 312, 321) or 'mix'.
+     * Plays an arpeggio using any of the 6 permutations (123, 132, 213, 231, 312, 321) or 'mix' (melodic voice-leading).
      * Notes are ordered low -> high (index 0 = 1 Grave, 1 = 2 Media, 2 = 3 Aguda).
      * Supports `silent: true` so visuals (staff/fretboard) still animate when triads are muted.
      */
@@ -227,6 +248,7 @@
         const {
             pattern = '123',
             stepIdx = 0,
+            lastMidi = null,
             stepMs = null,
             stopPrevious = true,
             silent = false,
@@ -235,7 +257,7 @@
 
         if (stopPrevious) stopAllSequences();
 
-        const perm = resolveArpPermutation(pattern, stepIdx);
+        const perm = resolveArpPermutation(pattern, stepIdx, notesOrMidis, lastMidi);
         const order = notesOrMidis.length === 3
             ? perm.order
             : notesOrMidis.map((_, i) => i);
@@ -268,7 +290,10 @@
             activeTimers.add(timer);
         });
 
-        return perm;
+        const lastIdx = order[order.length - 1];
+        const lastItem = notesOrMidis[lastIdx];
+        const endMidi = typeof lastItem === 'number' ? lastItem : (lastItem ? lastItem.midi : null);
+        return { ...perm, endMidi };
     };
 
     const rhythmToMs = (rhythm) => {
@@ -377,19 +402,36 @@
         } = options;
 
         let globalStep = 0;
+        let lastMelodicMidi = null;
+        let lastExec = null;
+        let execStreak = 0;
 
         const runPass = () => {
             chords.forEach((chordObj, idx) => {
                 const timer = setTimeout(() => {
-                    const useArp = playStyle === 'arpeggio' || (playStyle === 'combined' && (globalStep % 2 === 1));
+                    let useArp = playStyle === 'arpeggio';
+                    if (playStyle === 'combined') {
+                        if (execStreak >= 2) {
+                            useArp = lastExec !== 'arpeggio';
+                        } else {
+                            const arpProb = lastExec === 'plaque' ? 0.68 : 0.52;
+                            useArp = Math.random() < arpProb;
+                        }
+                        const chosen = useArp ? 'arpeggio' : 'plaque';
+                        execStreak = chosen === lastExec ? execStreak + 1 : 1;
+                        lastExec = chosen;
+                    }
                     if (chordObj.voicing && chordObj.voicing.notes) {
                         if (useArp) {
-                            playArpeggio(chordObj.voicing.notes, [], {
-                                pattern: arpPattern,
+                            const effPattern = playStyle === 'combined' && arpPattern === '123' ? 'mix' : arpPattern;
+                            const res = playArpeggio(chordObj.voicing.notes, [], {
+                                pattern: effPattern,
                                 stepIdx: globalStep,
+                                lastMidi: lastMelodicMidi,
                                 stepMs: Math.max(110, stepMs / 3.15),
                                 stopPrevious: false
                             });
+                            if (res && typeof res.endMidi === 'number') lastMelodicMidi = res.endMidi;
                         } else {
                             const strumStepSec = instrument === 'guitar' ? 0.032 : 0.01;
                             chordObj.voicing.notes.forEach((nObj, nIdx) => {
@@ -401,6 +443,8 @@
                                     durationMs: Math.max(450, stepMs * 0.88)
                                 });
                             });
+                            const topNote = chordObj.voicing.notes[chordObj.voicing.notes.length - 1];
+                            if (topNote) lastMelodicMidi = topNote.midi;
                         }
                     }
                     if (chordObj.element) {
