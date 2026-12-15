@@ -8,7 +8,7 @@
 
     const staffTimers = new WeakMap();
 
-    const highlightStaffNote = (midi, durationMs = 750, rootEl = document) => {
+    const highlightStaffNote = (midi, durationMs = 750, rootEl = document, stepNum = null) => {
         if (typeof midi !== 'number') return;
         const scope = rootEl || document;
         const matches = scope.querySelectorAll(`.staff-note-group[data-midi='${midi}']`);
@@ -16,9 +16,22 @@
             const prev = staffTimers.get(el);
             if (prev) clearTimeout(prev);
             el.classList.remove('sounding-staff-note');
+
+            const badge = el.querySelector('.staff-step-badge');
+            const badgeText = el.querySelector('.staff-step-badge-text');
+            if (badge && badgeText) {
+                if (stepNum !== null && stepNum !== undefined) {
+                    badgeText.textContent = String(stepNum);
+                    badge.classList.add('is-visible');
+                } else {
+                    badge.classList.remove('is-visible');
+                }
+            }
+
             el.classList.add('sounding-staff-note');
             const timer = setTimeout(() => {
                 el.classList.remove('sounding-staff-note');
+                if (badge) badge.classList.remove('is-visible');
                 staffTimers.delete(el);
             }, durationMs);
             staffTimers.set(el, timer);
@@ -236,6 +249,28 @@
             title.textContent = `${n.spelling} (${n.letter}${n.octave})`;
             g.appendChild(title);
             g.appendChild(head);
+
+            // Live arpeggio step-order badge (1, 2, 3) shown right next to the notehead as it sounds
+            const badgeX = Math.min(staffRight - 10, n.x + 17);
+            const badgeG = svgEl('g', { class: 'staff-step-badge' });
+            badgeG.appendChild(svgEl('circle', {
+                cx: badgeX,
+                cy: n.y,
+                r: 7.2,
+                class: 'staff-step-badge-bg'
+            }));
+            const badgeTxt = svgEl('text', {
+                x: badgeX,
+                y: n.y + 3.2,
+                'text-anchor': 'middle',
+                class: 'staff-step-badge-text',
+                'font-size': '9.5',
+                'font-weight': '900',
+                'font-family': 'Inter, system-ui, sans-serif'
+            });
+            badgeTxt.textContent = '';
+            badgeG.appendChild(badgeTxt);
+            g.appendChild(badgeG);
 
             if (typeof onNoteClick === 'function') {
                 g.addEventListener('click', (e) => {

@@ -120,6 +120,7 @@
         const stopBtn = document.getElementById('jazzStopBtn');
         const loopBtn = document.getElementById('jazzLoopBtn');
         const metroBtn = document.getElementById('jazzMetroBtn');
+        const muteTriadsBtn = document.getElementById('jazzMuteTriadsBtn');
         const openExplorerBtn = document.getElementById('jazzOpenExplorerBtn');
 
         const tuneMetaEl = document.getElementById('jazzTuneMeta');
@@ -173,40 +174,50 @@
         let isPlaying = false;
         let isLooping = true;
         let metronomeOn = true;
+        let muteTriads = false;
         let beatTimer = null;
         let previewTimers = [];
         let arpStepCounter = 0;
 
         const updateStickyPlayModeBadge = (customText = null) => {
             if (!stickyPlayModeEl) return;
+            const muteTag = muteTriads ? ' · Solo Bajo' : '';
             if (customText) {
-                stickyPlayModeEl.textContent = customText;
+                stickyPlayModeEl.textContent = `${customText}${muteTag}`;
                 return;
             }
             const style = typeof getPlayStyle === 'function' ? getPlayStyle() : 'plaque';
             const pat = typeof getArpPattern === 'function' ? getArpPattern() : '123';
             if (style === 'plaque') {
-                stickyPlayModeEl.textContent = '♫ Plaqué';
+                stickyPlayModeEl.textContent = `♫ Plaqué (Simultáneo)${muteTag}`;
             } else if (style === 'arpeggio') {
-                const label = pat === 'mix' ? 'Comb. (6)' : resolveArpPermutation(pat, 0).label;
-                stickyPlayModeEl.textContent = `♪ Arp ${label}`;
+                const info = pat === 'mix'
+                    ? 'Combinado (6 órdenes)'
+                    : `${resolveArpPermutation(pat, 0).label} (${resolveArpPermutation(pat, 0).desc})`;
+                stickyPlayModeEl.textContent = `♪ Arp ${info}${muteTag}`;
             } else {
-                const label = pat === 'mix' ? 'Comb.' : resolveArpPermutation(pat, 0).label;
-                stickyPlayModeEl.textContent = `♫+♪ Mix (${label})`;
+                const info = pat === 'mix' ? 'Combinado' : resolveArpPermutation(pat, 0).label;
+                stickyPlayModeEl.textContent = `♫+♪ Mix (${info})${muteTag}`;
             }
         };
 
         const soundTriadByMode = (notes, windowMs, groupNum = 1) => {
+            // Always cancel any pending previous arpeggio timers so zero stray notes overlap!
+            stopAllSequences();
+
             const style = typeof getPlayStyle === 'function' ? getPlayStyle() : 'plaque';
             const pat = typeof getArpPattern === 'function' ? getArpPattern() : '123';
             const useArp = style === 'arpeggio' || (style === 'combined' && groupNum === 2);
+            const cardEl = livePairContainerEl.querySelector(`.jazz-pair-card[data-group-num="${groupNum}"]`) || livePairContainerEl;
+            const descBadge = cardEl ? cardEl.querySelector('.jazz-arp-desc-badge') : null;
 
             if (useArp) {
                 const perm = playArpeggio(notes, [], {
                     pattern: pat,
                     stepIdx: arpStepCounter++,
-                    stepMs: Math.max(95, windowMs / 3.1),
-                    stopPrevious: false,
+                    stepMs: Math.max(95, windowMs / 3.15),
+                    stopPrevious: true,
+                    silent: muteTriads,
                     onEachNote: (info) => {
                         highlightSoundedNote(fretboardContainerId, {
                             midi: info.midi,
@@ -214,16 +225,23 @@
                             fret: info.fret,
                             durationMs: info.durationMs
                         });
-                        highlightStaffNote(info.midi, info.durationMs, livePairContainerEl);
+                        highlightStaffNote(info.midi, info.durationMs, cardEl, info.stepNum);
                     }
                 });
-                if (perm) updateStickyPlayModeBadge(`♪ Arp ${perm.label}`);
+                if (perm) {
+                    const descText = `♪ Arpegio ${perm.label} · ${perm.desc}`;
+                    if (descBadge) descBadge.textContent = descText;
+                    updateStickyPlayModeBadge(`♪ Arp ${perm.label}: ${perm.desc}`);
+                }
             } else {
-                updateStickyPlayModeBadge('♫ Plaqué');
+                if (descBadge) descBadge.textContent = '♫ Plaqué · Acorde simultáneo';
+                updateStickyPlayModeBadge('♫ Plaqué (Simultáneo)');
                 notes.forEach((n, i) => {
-                    triggerMidiNote(n.midi, Math.max(0.65, (windowMs / 1000) * 0.92), i * 0.024);
-                    highlightSoundedNote(fretboardContainerId, { ...n, durationMs: windowMs * 0.9 });
-                    highlightStaffNote(n.midi, windowMs * 0.9, livePairContainerEl);
+                    if (!muteTriads) {
+                        triggerMidiNote(n.midi, Math.max(0.55, (windowMs / 1000) * 0.9), i * 0.022);
+                    }
+                    highlightSoundedNote(fretboardContainerId, { ...n, durationMs: windowMs * 0.88 });
+                    highlightStaffNote(n.midi, windowMs * 0.88, cardEl, null);
                 });
             }
         };
@@ -843,6 +861,22 @@
                 subEl.textContent = `${solvedGroup.inversionLabel} · ${solvedGroup.voicingType} (${notesStr})`;
                 box.appendChild(subEl);
 
+                // Explicit execution / arpeggio type description badge
+                const arpDescEl = document.createElement('div');
+                arpDescEl.className = 'jazz-arp-desc-badge';
+                const curStyle = typeof getPlayStyle === 'function' ? getPlayStyle() : 'plaque';
+                const curPat = typeof getArpPattern === 'function' ? getArpPattern() : '123';
+                const isCardArp = curStyle === 'arpeggio' || (curStyle === 'combined' && cardNum === 2);
+                if (isCardArp) {
+                    const pInfo = curPat === 'mix'
+                        ? { label: 'Combinado', desc: 'Alterna las 6 permutaciones (1–2–3 a 3–2–1)' }
+                        : resolveArpPermutation(curPat, 0);
+                    arpDescEl.textContent = `♪ Arpegio ${pInfo.label} · ${pInfo.desc}`;
+                } else {
+                    arpDescEl.textContent = '♫ Plaqué · Acorde simultáneo';
+                }
+                box.appendChild(arpDescEl);
+
                 if (showDiagram || showStaff) {
                     const visuals = document.createElement('div');
                     visuals.className = `jazz-pair-visuals ${showDiagram && showStaff ? '' : 'single-visual'}`;
@@ -950,19 +984,15 @@
                 playMetronomeClick(beatInBar === 1);
             }
 
+            // Clean harmonic audio: ONLY true chord root bass + GMC triad (zero clashing passing notes!)
             if (beatInBar === 1) {
                 highlightActiveCard(1, true);
-                playBassNote(bar.bassMidi, (quarterMs / 1000) * 1.85);
-                soundTriadByMode(g1.voicing.notes, quarterMs * 1.9, 1);
-            } else if (beatInBar === 2 && currentTune.feel === 'swing') {
-                playBassNote(bar.bassMidi + 4, (quarterMs / 1000) * 0.9);
+                playBassNote(bar.bassMidi, (quarterMs / 1000) * 1.9);
+                soundTriadByMode(g1.voicing.notes, quarterMs * 1.85, 1);
             } else if (beatInBar === 3) {
                 highlightActiveCard(2, true);
-                playBassNote(bar.bassMidi + 7, (quarterMs / 1000) * 1.7);
-                soundTriadByMode(g2.voicing.notes, quarterMs * 1.9, 2);
-            } else if (beatInBar === 4 && (currentTune.feel === 'swing' || currentTune.feel === 'bossa')) {
-                const approachMidi = nextEntry ? nextEntry.bar.bassMidi - 1 : bar.bassMidi + 5;
-                playBassNote(approachMidi, (quarterMs / 1000) * 0.85);
+                playBassNote(bar.bassMidi, (quarterMs / 1000) * 1.85);
+                soundTriadByMode(g2.voicing.notes, quarterMs * 1.85, 2);
             }
 
             currentBeat++;
@@ -1102,6 +1132,15 @@
             metroBtn.classList.toggle('active-toggle', metronomeOn);
             metroBtn.setAttribute('aria-pressed', String(metronomeOn));
         });
+        if (muteTriadsBtn) {
+            muteTriadsBtn.addEventListener('click', () => {
+                muteTriads = !muteTriads;
+                muteTriadsBtn.classList.toggle('btn-muted', muteTriads);
+                muteTriadsBtn.setAttribute('aria-pressed', String(muteTriads));
+                muteTriadsBtn.textContent = muteTriads ? '🔇 Solo Bajo' : '🎸 Tríadas: On';
+                updateStickyPlayModeBadge();
+            });
+        }
         openExplorerBtn.addEventListener('click', () => {
             const entry = solvedChain[activeBarIdx];
             if (entry && typeof onOpenInExplorer === 'function') {

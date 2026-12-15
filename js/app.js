@@ -860,7 +860,10 @@
                 const voicingObj = playableVoicings[activeVoicingIdx];
                 playArpeggio(voicingObj.notes, noteButtons, {
                     pattern: arpPatternMode,
-                    stepIdx: explorerArpCounter++
+                    stepIdx: explorerArpCounter++,
+                    onEachNote: (info) => {
+                        highlightStaffNote(info.midi, info.durationMs, card, info.stepNum);
+                    }
                 });
             });
 

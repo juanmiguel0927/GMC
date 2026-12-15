@@ -200,12 +200,12 @@
     };
 
     const ARP_PERMUTATIONS = {
-        '123': { order: [0, 1, 2], label: '1–2–3' },
-        '132': { order: [0, 2, 1], label: '1–3–2' },
-        '213': { order: [1, 0, 2], label: '2–1–3' },
-        '231': { order: [1, 2, 0], label: '2–3–1' },
-        '312': { order: [2, 0, 1], label: '3–1–2' },
-        '321': { order: [2, 1, 0], label: '3–2–1' }
+        '123': { order: [0, 1, 2], label: '1–2–3', desc: 'Ascendente: Grave → Media → Aguda' },
+        '132': { order: [0, 2, 1], label: '1–3–2', desc: 'Salto agudo: Grave → Aguda → Media' },
+        '213': { order: [1, 0, 2], label: '2–1–3', desc: 'Pivote medio: Media → Grave → Aguda' },
+        '231': { order: [1, 2, 0], label: '2–3–1', desc: 'Ciclo superior: Media → Aguda → Grave' },
+        '312': { order: [2, 0, 1], label: '3–1–2', desc: 'Salto grave: Aguda → Grave → Media' },
+        '321': { order: [2, 1, 0], label: '3–2–1', desc: 'Descendente: Aguda → Media → Grave' }
     };
     const ARP_KEYS = ['123', '132', '213', '231', '312', '321'];
 
@@ -220,14 +220,16 @@
     /**
      * Plays an arpeggio using any of the 6 permutations (123, 132, 213, 231, 312, 321) or 'mix'.
      * Notes are ordered low -> high (index 0 = 1 Grave, 1 = 2 Media, 2 = 3 Aguda).
+     * Supports `silent: true` so visuals (staff/fretboard) still animate when triads are muted.
      */
     const playArpeggio = (notesOrMidis, elements = [], options = {}) => {
-        if (!notesOrMidis || notesOrMidis.length === 0) return;
+        if (!notesOrMidis || notesOrMidis.length === 0) return null;
         const {
             pattern = '123',
             stepIdx = 0,
             stepMs = null,
             stopPrevious = true,
+            silent = false,
             onEachNote = null
         } = options;
 
@@ -238,7 +240,7 @@
             ? perm.order
             : notesOrMidis.map((_, i) => i);
         const intervalMs = stepMs || ((60 / bpm) * 500);
-        const noteDurSec = Math.max(0.45, (intervalMs / 1000) * 1.6);
+        const noteDurSec = Math.max(0.4, (intervalMs / 1000) * 1.45);
 
         order.forEach((origIdx, seqPos) => {
             const item = notesOrMidis[origIdx];
@@ -248,14 +250,18 @@
             const fret = typeof item === 'object' && typeof item.fret === 'number' ? item.fret : -1;
 
             const timer = setTimeout(() => {
-                triggerMidiNote(midi, noteDurSec, 0);
-                if (elements && elements[origIdx]) {
-                    highlightNote(elements[origIdx], Math.max(240, intervalMs * 0.85));
+                if (!silent) {
+                    triggerMidiNote(midi, noteDurSec, 0);
                 }
-                const durationMs = Math.max(320, intervalMs * 1.05);
-                notifySounded({ midi, string, fret, durationMs });
+                if (elements && elements[origIdx]) {
+                    highlightNote(elements[origIdx], Math.max(220, intervalMs * 0.85));
+                }
+                const durationMs = Math.max(260, intervalMs * 0.96);
+                if (!silent) {
+                    notifySounded({ midi, string, fret, durationMs });
+                }
                 if (typeof onEachNote === 'function') {
-                    onEachNote({ midi, string, fret, durationMs, origIdx, seqPos, perm });
+                    onEachNote({ midi, string, fret, durationMs, origIdx, seqPos, stepNum: seqPos + 1, perm });
                 }
                 activeTimers.delete(timer);
             }, seqPos * intervalMs);
