@@ -228,6 +228,9 @@
             if (jazzController && activeTab !== 'jazz') {
                 jazzController.stop();
             }
+            if (studyPlanController && activeTab !== 'study') {
+                studyPlanController.stop();
+            }
 
             const isExplorer = activeTab === 'explorer';
             const isJazz = activeTab === 'jazz';
@@ -237,7 +240,6 @@
             jazzRepertoireView.classList.toggle('hidden', !isJazz);
             if (studyPlanView) studyPlanView.classList.toggle('hidden', !isStudy);
             explorerOnlyControls.classList.toggle('hidden', !isExplorer);
-            if (toolControls) toolControls.classList.toggle('hidden', isStudy);
 
             tabExplorerBtn.classList.toggle('is-active', isExplorer);
             tabExplorerBtn.setAttribute('aria-selected', String(isExplorer));
@@ -1586,6 +1588,9 @@
                 if (jazzController) {
                     jazzController.rebuildFretboard();
                 }
+                if (studyPlanController) {
+                    studyPlanController.refresh();
+                }
                 saveSettings();
             });
 
@@ -1632,6 +1637,7 @@
                     updateFretboardView();
                 }
                 if (jazzController) jazzController.refresh();
+                if (studyPlanController) studyPlanController.refresh();
                 saveSettings();
             });
 
@@ -1793,6 +1799,9 @@
             // Initialize Study Plan Controller
             if (GMC.studyPlan && typeof GMC.studyPlan.createController === 'function') {
                 studyPlanController = GMC.studyPlan.createController({
+                    getBpm: () => parseInt(bpmSlider.value, 10) || 100,
+                    getShowFingering: () => showFingering,
+                    getLabelDisplayMode: () => labelDisplayMode,
                     onPracticeInExplorer: ({ root, scaleType, pairingIdx, voicing, playStyle, arpPattern }) => {
                         if (voicing) {
                             triadVoicingSelect.value = voicing;

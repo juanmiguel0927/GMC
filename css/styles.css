@@ -2905,3 +2905,149 @@ body {
         min-width: 154px;
     }
 }
+
+/* ==================== AUTOMATED GUIDED PRACTICE STUDIO ==================== */
+.guided-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.guided-stepper-item {
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    padding: 0.35rem 0.4rem;
+    border-radius: 0.55rem;
+    background: var(--bg-control);
+    border: 1.5px solid var(--border-subtle);
+    color: var(--text-muted);
+    transition: all 0.2s ease;
+}
+
+.guided-stepper-item.is-done {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+}
+
+[data-theme="dark"] .guided-stepper-item.is-done {
+    color: #34d399;
+}
+
+.guided-stepper-item.is-active {
+    background: linear-gradient(135deg, #ea580c, #dc2626);
+    border-color: #fde047;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+}
+
+.guided-transport-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    margin-bottom: 0.75rem;
+    padding: 0.55rem;
+    background: var(--bg-subcard);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.75rem;
+}
+
+.guided-live-stage {
+    background: var(--bg-subcard);
+    border: 1.5px solid var(--accent-cyan);
+    border-radius: 0.85rem;
+    padding: 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.guided-live-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.guided-banner-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.guided-coach-text {
+    margin: 0.15rem 0 0;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--text-heading);
+}
+
+.guided-rep-bars {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.45rem;
+    padding-bottom: 0.2rem;
+}
+
+.guided-rep-bar-pill {
+    flex: 1 0 110px;
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+    padding: 0.35rem 0.5rem;
+    border-radius: 0.55rem;
+    background: var(--bg-control);
+    border: 1.5px solid var(--border-subtle);
+    color: var(--text-primary);
+}
+
+.guided-rep-bar-pill.is-active {
+    background: linear-gradient(135deg, #ea580c, #dc2626);
+    border-color: #fde047;
+    color: #ffffff;
+}
+
+.guided-visuals-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    align-items: start;
+    justify-items: center;
+}
+
+.guided-complete-banner {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    margin-bottom: 0.75rem;
+    border-radius: 0.75rem;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1.5px solid #10b981;
+    color: var(--text-heading);
+    font-weight: 800;
+    font-size: 0.84rem;
+}
+
+@media (max-width: 640px) {
+    .guided-stepper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .guided-visuals-row {
+        gap: 0.45rem;
+    }
+
+    .guided-visuals-row .chord-diagram-svg,
+    .guided-visuals-row .notation-svg {
+        max-width: 155px;
+    }
+}

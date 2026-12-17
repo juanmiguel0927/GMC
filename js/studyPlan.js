@@ -3,9 +3,8 @@
 
     const GMC = (global.GMC = global.GMC || {});
 
-    const STORAGE_KEY = 'gmc_study_progress_v1';
+    const STORAGE_KEY = 'gmc_study_progress_v2';
 
-    // Most recurrent scales in real jazz/modern guitar practice (curated subset of the 28 modes)
     const RECURRENT_SCALES = [
         { scaleType: 'id01', label: 'Jónico (Mayor)', context: 'Tónica mayor (maj7)' },
         { scaleType: 'id02', label: 'Dórico', context: 'Acorde menor II / Modal (m7)' },
@@ -18,10 +17,11 @@
         { scaleType: 'id21', label: 'Mixo Alt (Alterada)', context: 'Dominante alterado (7alt)' }
     ];
 
-    const RECURRENT_KEYS = ['C', 'F', 'A#', 'D#', 'G', 'D', 'A']; // C, F, Bb, Eb, G, D, A
+    const RECURRENT_KEYS = ['C', 'F', 'A#', 'D#', 'G', 'D', 'A'];
     const KEY_DISPLAY = { C: 'Do (C)', F: 'Fa (F)', 'A#': 'Si♭ (B♭)', 'D#': 'Mi♭ (E♭)', G: 'Sol (G)', D: 'Re (D)', A: 'La (A)' };
     const VOICING_POOL = ['closed', 'open', 'mixed'];
     const VOICING_LABELS = { closed: 'Cerrado', open: 'Abierto (Drop-2)', mixed: 'Combinado (Cerrado + Abierto)' };
+    const INVERSION_NAMES = ['Fundamental', '1ra inversión', '2da inversión'];
     const EXEC_POOL = [
         { style: 'plaque', pat: '123', label: 'Plaqué (Acorde)' },
         { style: 'arpeggio', pat: '123', label: 'Arpegio 1–2–3' },
@@ -30,7 +30,6 @@
         { style: 'combined', pat: 'mix', label: 'Combinado Musical (Plaqué + Arpegio)' }
     ];
 
-    // 11 Systematic Lessons: 1 for each of the 10 GMC Combinations + Final Mastery Integration
     const STUDY_LESSONS = [
         {
             id: 'lesson_01',
@@ -39,11 +38,11 @@
             comboMode: '0',
             comboName: '#1 Triada / Triada',
             title: 'Pares de Tríadas Diatónicas',
-            goal: 'Dominar la alternancia de 2 tríadas vecinas sin la nota raíz para proyectar tensiones 9ª, 11ª y 13ª.',
+            goal: 'Domina la alternancia de 2 tríadas vecinas sin la raíz para proyectar tensiones 9ª, 11ª y 13ª.',
             scalePool: ['id01', 'id02', 'id05'],
-            repertoire: { styleId: 'turnarounds_iivi', tuneId: 'iivi_01', section: 'Compases 1–4 (II–V–I Mayor en Do)' },
+            repertoire: { styleId: 'turnarounds_iivi', tuneId: 'iivi_01', section: 'II–V–I Mayor en Do (Compases 1–4)' },
             quiz: {
-                question: 'Al aplicar GMC en la escala de Do Jónico, ¿qué nota se elimina para formar los pares de tríadas?',
+                question: 'Al aplicar GMC en Do Jónico, ¿qué nota se elimina para formar los pares de tríadas?',
                 options: ['La nota raíz (Do)', 'La quinta justa (Sol)', 'La tercera mayor (Mi)'],
                 correctIdx: 0,
                 explanation: 'GMC comprime la escala de 7 notas a 6 eliminando la raíz, permitiendo dos estructuras de 3 notas sin duplicaciones.'
@@ -56,14 +55,14 @@
             comboMode: '1',
             comboName: '#2 Triada / 7th no 5',
             title: 'Contraste Tríada y Séptima sin 5ª',
-            goal: 'Enlazar la estabilidad de una tríada con la sonoridad abierta de un acorde de 7ª sin 5ª.',
+            goal: 'Enlaza la estabilidad de una tríada con los tonos guía (1–3–7) de la familia 7th no 5.',
             scalePool: ['id02', 'id05', 'id04'],
-            repertoire: { styleId: 'swing_standard', tuneId: 'sw_01', section: 'Compases 1–4 (Autumn Leaves · II–V–I Mayor)' },
+            repertoire: { styleId: 'swing_standard', tuneId: 'sw_01', section: 'Autumn Leaves (Compases 1–4)' },
             quiz: {
                 question: '¿Qué caracteriza a la estructura "7th no 5" en el sistema GMC?',
-                options: ['Contiene fundamental, 3ª y 7ª (guías armónicas)', 'Tiene dos cuartas seguidas', 'Agrupa tres notas consecutivas por segundas'],
+                options: ['Contiene fundamental, 3ª y 7ª (tonos guía)', 'Tiene dos cuartas seguidas', 'Agrupa tres notas por segundas'],
                 correctIdx: 0,
-                explanation: 'La familia 7th no 5 usa 1–3–7 (los tonos guía esenciales del jazz), creando un contraste ideal frente a la tríada.'
+                explanation: 'La familia 7th no 5 usa 1–3–7, creando un contraste claro frente a la tríada.'
             }
         },
         {
@@ -73,14 +72,14 @@
             comboMode: '2',
             comboName: '#3 Triada / 7th no 3',
             title: 'Tríada y Séptima sin 3ª (Color Abierto)',
-            goal: 'Usar la ambigüedad modal de la estructura 7th no 3 (1–5–7) para enriquecer acordes mayores y menores.',
+            goal: 'Aplica la apertura modal de 7th no 3 (1–5–7) para sonoridades modernas en Bossa y Jazz.',
             scalePool: ['id01', 'id04', 'id02'],
-            repertoire: { styleId: 'bossa_nova', tuneId: 'bn_02', section: 'Compases 1–4 (Blue Bossa · Menor)' },
+            repertoire: { styleId: 'bossa_nova', tuneId: 'bn_02', section: 'Blue Bossa (Compases 1–4)' },
             quiz: {
-                question: '¿Por qué la familia "7th no 3" suena tan moderna y abierta en Bossa Nova y Jazz?',
-                options: ['Al omitir la 3ª, destaca la 5ª y la 7ª dejando espacio armónico', 'Porque duplica la fundamental', 'Porque solo funciona en modo Locrio'],
+                question: '¿Por qué "7th no 3" suena tan moderna y abierta en Bossa Nova y Jazz?',
+                options: ['Omite la 3ª dejando espacio armónico entre 1, 5 y 7', 'Porque duplica la fundamental', 'Porque solo sirve en Locrio'],
                 correctIdx: 0,
-                explanation: 'La ausencia de la 3ª evita densidad en el registro medio y proyecta un color lírico y espacioso.'
+                explanation: 'Omitir la 3ª evita densidad en el registro medio y proyecta un color lírico y abierto.'
             }
         },
         {
@@ -90,14 +89,14 @@
             comboMode: '3',
             comboName: '#4 Sus4 / Sus4',
             title: 'Pares Cuartales y Suspendidos',
-            goal: 'Crear comping modal estilo McCoy Tyner y Bill Evans enlazando dos estructuras Sus4 por tono y semitono.',
+            goal: 'Practica comping modal estilo McCoy Tyner y Bill Evans enlazando dos Sus4 por tono y semitono.',
             scalePool: ['id02', 'id05', 'id04'],
-            repertoire: { styleId: 'jazz_modal', tuneId: 'md_01', section: 'Compases 1–4 (So What · Re Dórico)' },
+            repertoire: { styleId: 'jazz_modal', tuneId: 'md_01', section: 'So What (Compases 1–4 · Re Dórico)' },
             quiz: {
                 question: '¿En qué estilo destaca especialmente la combinación #4 (Sus4 / Sus4)?',
                 options: ['Jazz Modal (ej. So What, Maiden Voyage)', 'Solo en acordes disminuidos', 'Exclusivamente en tríadas cerradas'],
                 correctIdx: 0,
-                explanation: 'Los voicings Sus4 generan sonoridad cuartal (4tas superpuestas), firma clásica del Jazz Modal.'
+                explanation: 'Los voicings Sus4 generan sonoridad cuartal (4tas superpuestas), sello del Jazz Modal.'
             }
         },
         {
@@ -107,14 +106,14 @@
             comboMode: '4',
             comboName: '#5 Sus4 / 7th no 5',
             title: 'Enlace Sus4 hacia Tonos Guía',
-            goal: 'Resolver la tensión suspendida del Sus4 hacia la definición armónica del 7th no 5.',
+            goal: 'Resuelve la tensión suspendida del Sus4 hacia la definición armónica del 7th no 5 en Jazz Blues.',
             scalePool: ['id05', 'id18', 'id02'],
-            repertoire: { styleId: 'jazz_blues', tuneId: 'jb_01', section: 'Compases 1–4 (Jazz Blues en Si♭)' },
+            repertoire: { styleId: 'jazz_blues', tuneId: 'jb_01', section: 'Jazz Blues en Si♭ (Compases 1–4)' },
             quiz: {
-                question: 'Al enlazar un voicing Sus4 hacia un 7th no 5 en el mismo acorde, ¿qué buscamos en la conducción de voces?',
-                options: ['Mover cada voz por nota común, semitono o tono (≤ 1T)', 'Saltar una octava en todas las voces', 'Cambiar de zona en cada compás'],
+                question: 'Al enlazar Sus4 hacia 7th no 5, ¿qué movimiento buscamos en cada voz?',
+                options: ['Nota común, semitono o tono (≤ 1T)', 'Saltar una octava en todas las voces', 'Cambiar de zona en cada compás'],
                 correctIdx: 0,
-                explanation: 'Mantener movimientos de 0, ½ o 1 tono logra una conducción de voces fluida y profesional.'
+                explanation: 'Movimientos de 0, ½ o 1 tono producen una conducción de voces fluida y profesional.'
             }
         },
         {
@@ -124,14 +123,14 @@
             comboMode: '5',
             comboName: '#6 Sus4 / 7th no 3',
             title: 'Texturas Abiertas (Sus4 / 7th no 3)',
-            goal: 'Construir voicings modernos y flotantes para acordes Lidio, Dórico y Dominante #11.',
+            goal: 'Domina voicings flotantes sobre Lidio y Dominante #11 en Bossa Nova.',
             scalePool: ['id04', 'id18', 'id02'],
-            repertoire: { styleId: 'bossa_nova', tuneId: 'bn_01', section: 'Compases 1–4 (The Girl from Ipanema · Fmaj7 → G7#11)' },
+            repertoire: { styleId: 'bossa_nova', tuneId: 'bn_01', section: 'The Girl from Ipanema (Compases 1–4)' },
             quiz: {
-                question: '¿Qué modo de la Menor Melódica se usa sobre el acorde II7#11 de Bossa Nova (ej. G7#11)?',
+                question: '¿Qué modo de la Menor Melódica se aplica al acorde II7#11 de Bossa Nova (ej. G7#11)?',
                 options: ['Mixo #4 (Lidio Dominante)', 'Frigio', 'Eólico'],
                 correctIdx: 0,
-                explanation: 'Mixo #4 (ID #18) combina la 3ª mayor y b7 de dominante con la #4 (#11) característica de la Bossa Nova.'
+                explanation: 'Mixo #4 (ID #18) une 3ª mayor y b7 de dominante con la #11 característica de la Bossa.'
             }
         },
         {
@@ -141,14 +140,14 @@
             comboMode: '6',
             comboName: '#7 Cluster / Cluster',
             title: 'Clusters Cerrados y Drop-2 Abiertos',
-            goal: 'Dominar la sonoridad percusiva de segundas (Clusters) y su transformación en voicings abiertos Drop-2.',
+            goal: 'Interioriza la tensión de segundas (Clusters) y su apertura en Drop-2 sobre acordes modales.',
             scalePool: ['id02', 'id15', 'id21'],
-            repertoire: { styleId: 'jazz_modal', tuneId: 'md_03', section: 'Compases 1–4 (Maiden Voyage)' },
+            repertoire: { styleId: 'jazz_modal', tuneId: 'md_03', section: 'Maiden Voyage (Compases 1–4)' },
             quiz: {
-                question: '¿Cómo se obtiene una disposición Abierta (Drop-2) a partir de una estructura cerrada de 3 notas?',
-                options: ['Bajando la 2da voz (voz intermedia) una octava', 'Subiendo el bajo dos octavas', 'Eliminando la nota más aguda'],
+                question: '¿Cómo se obtiene una disposición Abierta (Drop-2) desde una estructura cerrada?',
+                options: ['Bajando la 2da voz (intermedia) una octava', 'Subiendo el bajo dos octavas', 'Eliminando la nota más aguda'],
                 correctIdx: 0,
-                explanation: 'En Drop-2 se desciende una octava la segunda voz, abriendo los intervalos a quintas, sextas y décimas.'
+                explanation: 'Drop-2 baja una octava la 2da voz, transformando segundas y terceras en quintas, sextas y séptimas.'
             }
         },
         {
@@ -158,14 +157,14 @@
             comboMode: '7',
             comboName: '#8 Cluster / 7th no 5',
             title: 'Resolución de Cluster a Tonos Guía',
-            goal: 'Usar la densidad del Cluster como tensión rítmica que resuelve en la claridad del 7th no 5.',
+            goal: 'Usa la fricción del Cluster como impulso hacia la claridad del 7th no 5 en II–V–I menor.',
             scalePool: ['id20', 'id21', 'id12'],
-            repertoire: { styleId: 'turnarounds_iivi', tuneId: 'iivi_08', section: 'Compases 1–4 (II–V–I Menor en Re menor)' },
+            repertoire: { styleId: 'turnarounds_iivi', tuneId: 'iivi_08', section: 'II–V–I Menor en Re menor (Compases 1–4)' },
             quiz: {
-                question: 'En un II–V–I menor (Em7♭5 → A7alt → Dm7), ¿qué modo moderno suele aplicarse al V7 alterado?',
+                question: 'En un II–V–I menor (Em7♭5 → A7alt → Dm7), ¿qué modo moderno se usa en el V7alt?',
                 options: ['Mixo Alt (ID #21 · Menor Melódica)', 'Jónico (ID #01)', 'Lidio (ID #04)'],
                 correctIdx: 0,
-                explanation: 'Mixo Alt aporta b9, #9, b5 y #5, ideales para resolver por semitono hacia la tónica menor.'
+                explanation: 'Mixo Alt aporta b9, #9, b5 y #5 para resolver por semitono hacia la tónica menor.'
             }
         },
         {
@@ -174,15 +173,15 @@
             level: 'Nivel 3 · Tensión Moderna',
             comboMode: '8',
             comboName: '#9 Cluster / 7th no 3',
-            title: 'Fricción Armónica y Apertura',
-            goal: 'Equilibrar segundas tensas con intervalos amplios en baladas modernas y acordes de Menor Melódica.',
+            title: 'Fricción Armónica y Apertura en Balada',
+            goal: 'Combina tensión cromática y amplitud en acordes de Menor Melódica.',
             scalePool: ['id15', 'id18', 'id21'],
-            repertoire: { styleId: 'ballad_modern', tuneId: 'bm_01', section: 'Compases 1–4 (Balada Menor Melódica en Re)' },
+            repertoire: { styleId: 'ballad_modern', tuneId: 'bm_01', section: 'Balada Menor Melódica en Re (Compases 1–4)' },
             quiz: {
                 question: '¿Qué escala corresponde a un acorde de tónica menor moderna Dm(maj7)?',
                 options: ['Dórico ♮7 (Menor Melódica · ID #15)', 'Locrio (ID #07)', 'Mixolidio (ID #05)'],
                 correctIdx: 0,
-                explanation: 'Dórico ♮7 combina la b3 menor con la 6ª mayor y la 7ª mayor, dando un color cinematográfico.'
+                explanation: 'Dórico ♮7 une b3 menor con 6ª y 7ª mayores, creando un color moderno expresivo.'
             }
         },
         {
@@ -191,15 +190,15 @@
             level: 'Nivel 4 · Maestría GMC',
             comboMode: '9',
             comboName: '#10 7th no 5 / 7th no 3',
-            title: 'Dúo de Séptimas (Sin 5ª y Sin 3ª)',
-            goal: 'Combinar las dos familias de séptimas incompletas para un comping transparente y ágil en Bebop.',
+            title: 'Dúo de Séptimas en Bebop',
+            goal: 'Alterna las dos familias de séptimas incompletas con agilidad sobre cambios rápidos de Bebop.',
             scalePool: ['id02', 'id21', 'id01'],
-            repertoire: { styleId: 'bebop_hardbop', tuneId: 'bp_01', section: 'Compases 1–4 (Confirmation · Bebop)' },
+            repertoire: { styleId: 'bebop_hardbop', tuneId: 'bp_01', section: 'Confirmation (Compases 1–4)' },
             quiz: {
-                question: 'Al combinar 7th no 5 y 7th no 3 en un mismo acorde, ¿cuántas notas distintas de la escala comprimida se cubren?',
-                options: ['Las 6 notas completas (3 + 3 sin repetir)', 'Solo 4 notas', 'Las 7 notas incluyendo la raíz'],
+                question: 'Al combinar 7th no 5 y 7th no 3 en un acorde, ¿cuántas notas de la escala comprimida cubren?',
+                options: ['Las 6 notas completas (3 + 3 sin repetir)', 'Solo 4 notas', 'Las 7 notas con la raíz'],
                 correctIdx: 0,
-                explanation: 'Cada emparejamiento GMC divide exactamente las 6 notas de la escala comprimida en dos grupos complementarios de 3.'
+                explanation: 'Cada combinación GMC divide las 6 notas de la escala comprimida en dos grupos complementarios de 3.'
             }
         },
         {
@@ -209,14 +208,14 @@
             comboMode: 'mix',
             comboName: '✨ Combinada (Todas las 10)',
             title: 'Integración Total: Enlace Óptimo en Repertorio',
-            goal: 'Mezclar libremente las 10 combinaciones GMC, voicings cerrados/abiertos y arpegios melódicos en un estándar completo.',
+            goal: 'Mezcla libremente las 10 combinaciones GMC con enlace óptimo en un estándar de jazz completo.',
             scalePool: ['id01', 'id02', 'id05', 'id18', 'id20', 'id21'],
-            repertoire: { styleId: 'swing_standard', tuneId: 'sw_02', section: 'Compases 1–8 (All the Things You Are)' },
+            repertoire: { styleId: 'swing_standard', tuneId: 'sw_02', section: 'All the Things You Are (Compases 1–4)' },
             quiz: {
-                question: 'En la práctica real sobre un estándar de jazz, ¿cuál es la mayor ventaja de combinar todas las familias GMC?',
-                options: ['Encontrar siempre el enlace más suave (≤ 1 tono) sin saltar de posición', 'Tocar siempre las mismas 3 notas', 'Evitar el uso de inversiones'],
+                question: '¿Cuál es la mayor ventaja de combinar todas las familias GMC sobre un estándar?',
+                options: ['Lograr enlaces de ≤ 1 tono sin saltar de zona en el mástil', 'Tocar siempre las mismas 3 notas', 'Evitar las inversiones'],
                 correctIdx: 0,
-                explanation: 'Combinar las 10 familias permite enlazar cualquier cambio armónico por nota común, semitono o tono en una sola zona del mástil.'
+                explanation: 'Combinar las 10 familias garantiza la conducción de voces más fluida en cualquier progresión.'
             }
         }
     ];
@@ -224,16 +223,15 @@
     const LEVELS = [
         { minXp: 0, name: 'Nivel 1 · Aprendiz Modal' },
         { minXp: 150, name: 'Nivel 2 · Explorador de Tríadas' },
-        { minXp: 350, name: 'Nivel 3 · Arquitecto de Voicings' },
-        { minXp: 650, name: 'Nivel 4 · Improvisador GMC' },
-        { minXp: 1000, name: 'Nivel 5 · Maestro de Armonía Moderna' }
+        { minXp: 380, name: 'Nivel 3 · Arquitecto de Voicings' },
+        { minXp: 700, name: 'Nivel 4 · Improvisador GMC' },
+        { minXp: 1050, name: 'Nivel 5 · Maestro de Armonía Moderna' }
     ];
 
     const BADGES = [
-        { id: 'first_lesson', icon: '🌱', title: 'Primera Tríada', desc: 'Completa tu primera lección', check: (p) => countCompletedLessons(p) >= 1 },
-        { id: 'three_lessons', icon: '🎸', title: 'Arquitecto de Pares', desc: 'Completa 3 lecciones', check: (p) => countCompletedLessons(p) >= 3 },
-        { id: 'quiz_ace', icon: '🧠', title: 'Oído & Teoría', desc: 'Acierta 4 retos de conocimiento', check: (p) => countQuizzesPassed(p) >= 4 },
-        { id: 'jazz_player', icon: '🎷', title: 'Intérprete de Jazz', desc: 'Aplica 4 lecciones en repertorio', check: (p) => countRepertoireDone(p) >= 4 },
+        { id: 'first_lesson', icon: '🌱', title: 'Primera Práctica', desc: 'Completa tu primera lección guiada', check: (p) => countCompletedLessons(p) >= 1 },
+        { id: 'three_lessons', icon: '🎸', title: 'Arquitecto GMC', desc: 'Completa 3 lecciones guiadas', check: (p) => countCompletedLessons(p) >= 3 },
+        { id: 'quiz_ace', icon: '🧠', title: 'Oído & Teoría', desc: 'Supera 4 retos bonus', check: (p) => countQuizzesPassed(p) >= 4 },
         { id: 'quartal_master', icon: '✨', title: 'Dominio Moderno', desc: 'Completa Sus4 y Clusters (L4–L9)', check: (p) => ['lesson_04', 'lesson_05', 'lesson_06', 'lesson_07', 'lesson_08', 'lesson_09'].every(id => isLessonComplete(p, id)) },
         { id: 'gmc_master', icon: '🏆', title: 'Maestro GMC', desc: 'Completa las 11 lecciones del plan', check: (p) => countCompletedLessons(p) >= STUDY_LESSONS.length }
     ];
@@ -252,35 +250,26 @@
                     lessons: parsed.lessons || {}
                 };
             }
-        } catch (_) {
-            // ignore
-        }
+        } catch (_) { /* ignore */ }
         return { xp: 0, streak: 0, lastPracticeDate: null, lessons: {} };
     };
 
     const saveProgress = (prog) => {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(prog));
-        } catch (_) {
-            // ignore
-        }
+        } catch (_) { /* ignore */ }
     };
 
     const getLessonState = (prog, lessonId) => {
         if (!prog.lessons[lessonId]) {
-            prog.lessons[lessonId] = { explored: false, quizPassed: false, applied: false };
+            prog.lessons[lessonId] = { guidedDone: false, quizPassed: false, stagesDone: 0 };
         }
         return prog.lessons[lessonId];
     };
 
-    const isLessonComplete = (prog, lessonId) => {
-        const st = prog.lessons[lessonId];
-        return Boolean(st && st.explored && st.quizPassed && st.applied);
-    };
-
+    const isLessonComplete = (prog, lessonId) => Boolean(prog.lessons[lessonId] && prog.lessons[lessonId].guidedDone);
     const countCompletedLessons = (prog) => STUDY_LESSONS.filter(l => isLessonComplete(prog, l.id)).length;
     const countQuizzesPassed = (prog) => STUDY_LESSONS.filter(l => prog.lessons[l.id] && prog.lessons[l.id].quizPassed).length;
-    const countRepertoireDone = (prog) => STUDY_LESSONS.filter(l => prog.lessons[l.id] && prog.lessons[l.id].applied).length;
 
     const getLevelForXp = (xp) => {
         let current = LEVELS[0];
@@ -296,16 +285,63 @@
 
     const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+    const parseZone = (zoneStr) => {
+        const parts = (zoneStr || '4-8').split('-').map(Number);
+        return parts.length === 2 ? { min: parts[0], max: parts[1] } : { min: 4, max: 8 };
+    };
+
     const createController = (deps) => {
-        const { onPracticeInExplorer, onApplyInRepertoire } = deps;
+        const {
+            getBpm,
+            getShowFingering,
+            getLabelDisplayMode,
+            onPracticeInExplorer,
+            onApplyInRepertoire
+        } = deps;
+
+        const {
+            CLOSED_GMC_PAIRINGS,
+            OPEN_GMC_PAIRINGS,
+            SCALE_TYPES,
+            getActiveTuning
+        } = GMC.constants;
+        const {
+            generateScale,
+            getDefaultSpellingsForScale,
+            applyInversion,
+            findCanonicalNote,
+            getIntervalLabel
+        } = GMC.theory;
+        const { findGuitarVoicings, createChordDiagramSVG } = GMC.chordDiagram;
+        const { createStaffSVG, highlightStaffNote } = GMC.notation;
+        const {
+            playBassNote,
+            playMetronomeClick,
+            playArpeggio,
+            triggerMidiNote,
+            stopAllSequences
+        } = GMC.audio;
+        const { createFretboard, updateFretboard, highlightSoundedNote } = GMC.fretboard;
+
         const container = document.getElementById('studyPlanView');
         if (!container) return null;
+
+        const FRETBOARD_ID = 'study-guided-fretboard';
 
         let progress = loadProgress();
         let activeLessonIdx = 0;
         const randomAssignments = {};
 
-        // Jump to first incomplete lesson on load
+        // Guided Automatic Runner State
+        let isRunning = false;
+        let muteTriads = false;
+        let metronomeOn = true;
+        let stepTimer = null;
+        let queue = [];
+        let queueIdx = 0;
+        let lastGuidedMidi = null;
+        let completionBannerMsg = '';
+
         const firstIncomplete = STUDY_LESSONS.findIndex(l => !isLessonComplete(progress, l.id));
         if (firstIncomplete >= 0) activeLessonIdx = firstIncomplete;
 
@@ -333,8 +369,7 @@
             const rootKey = pickRandom(RECURRENT_KEYS);
             const voicing = pickRandom(VOICING_POOL);
             const exec = pickRandom(EXEC_POOL);
-            const zones = ['0-4', '4-8', '7-11', '10-15'];
-            const zone = pickRandom(zones);
+            const zone = pickRandom(['0-4', '4-8', '7-11', '10-15']);
 
             const assignment = {
                 scaleType,
@@ -351,6 +386,371 @@
             return assignment;
         };
 
+        const getInversionNotes = (compressed, indices, invIdx, voicingMode) => {
+            if (voicingMode === 'open') {
+                if (invIdx === 0) return indices.map(i => compressed[i]);
+                if (invIdx === 1) return applyInversion(indices, '2', 'open').map(i => compressed[i]);
+                return applyInversion(indices, '1', 'open').map(i => compressed[i]);
+            }
+            return applyInversion(indices, String(invIdx), 'closed').map(i => compressed[i]);
+        };
+
+        const pickBestVoicingNear = (orderedNotes, voicingMode, zoneRange, prevMidis) => {
+            const vList = findGuitarVoicings(orderedNotes, voicingMode, { zone: zoneRange });
+            if (!vList || vList.length === 0) return null;
+            if (!prevMidis) return vList[0];
+            let best = vList[0];
+            let bestDist = Infinity;
+            vList.forEach(v => {
+                if (!v.midis || v.midis.length !== 3) return;
+                const d = Math.abs(v.midis[0] - prevMidis[0]) + Math.abs(v.midis[1] - prevMidis[1]) + Math.abs(v.midis[2] - prevMidis[2]);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = v;
+                }
+            });
+            return best;
+        };
+
+        /**
+         * Builds the full 4-stage automated guided sequence for the active lesson:
+         * Stage 1: Grupo 1 (3 inversions)
+         * Stage 2: Grupo 2 (3 inversions)
+         * Stage 3: Enlace G1 <-> G2 (4 smooth steps)
+         * Stage 4: Repertorio Real (4 bars × G1 & G2 = 8 linked steps)
+         */
+        const buildGuidedQueue = (lesson, assign) => {
+            const steps = [];
+            const pIdx = lesson.comboMode === 'mix' ? 0 : Math.max(0, Math.min(9, parseInt(lesson.comboMode, 10) || 0));
+            const pairing = (assign.voicing === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS)[pIdx];
+            const zoneRange = parseZone(assign.zone);
+            const fullScale = generateScale(assign.rootKey, assign.scaleType);
+            const compressed = fullScale.slice(1);
+            const { spellings } = getDefaultSpellingsForScale(assign.rootKey, assign.scaleType);
+            const getSpelling = (n) => spellings[findCanonicalNote(n)] || n;
+            const rootBass = 40 + ((GMC.theory.getPitchClass(assign.rootKey) - 4 + 12) % 12);
+
+            // Stage 1: Grupo 1 — 3 inversions
+            [0, 1, 2].forEach(invIdx => {
+                const ord = getInversionNotes(compressed, pairing.group1, invIdx, assign.voicing);
+                const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, null);
+                if (v) {
+                    steps.push({
+                        stage: 1,
+                        stageLabel: 'Etapa 1/4 · Grupo 1 (Inversiones)',
+                        coachText: `Toca ${pairing.family1} en ${INVERSION_NAMES[invIdx]} (${ord.map(getSpelling).join('–')})`,
+                        chordSymbol: `${assign.keyLabel} ${assign.scaleLabel}`,
+                        groupKey: 'group1',
+                        bassMidi: rootBass,
+                        voicing: v,
+                        getSpelling,
+                        root: assign.rootKey,
+                        scaleType: assign.scaleType,
+                        beats: 4,
+                        comboText: lesson.comboName
+                    });
+                }
+            });
+
+            // Stage 2: Grupo 2 — 3 inversions
+            [0, 1, 2].forEach(invIdx => {
+                const ord = getInversionNotes(compressed, pairing.group2, invIdx, assign.voicing);
+                const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, null);
+                if (v) {
+                    steps.push({
+                        stage: 2,
+                        stageLabel: 'Etapa 2/4 · Grupo 2 (Inversiones)',
+                        coachText: `Ahora domina ${pairing.family2} en ${INVERSION_NAMES[invIdx]} (${ord.map(getSpelling).join('–')})`,
+                        chordSymbol: `${assign.keyLabel} ${assign.scaleLabel}`,
+                        groupKey: 'group2',
+                        bassMidi: rootBass,
+                        voicing: v,
+                        getSpelling,
+                        root: assign.rootKey,
+                        scaleType: assign.scaleType,
+                        beats: 4,
+                        comboText: lesson.comboName
+                    });
+                }
+            });
+
+            // Stage 3: Enlace G1 <-> G2 (4 smooth alternations)
+            let prevMidis = null;
+            for (let i = 0; i < 4; i++) {
+                const isG1 = i % 2 === 0;
+                const indices = isG1 ? pairing.group1 : pairing.group2;
+                const fam = isG1 ? pairing.family1 : pairing.family2;
+                const ord = getInversionNotes(compressed, indices, i < 2 ? 0 : 1, assign.voicing);
+                const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, prevMidis);
+                if (v) {
+                    prevMidis = v.midis;
+                    steps.push({
+                        stage: 3,
+                        stageLabel: 'Etapa 3/4 · Enlace Suave G1 ↔ G2',
+                        coachText: `Enlaza ${isG1 ? 'Grupo 1' : 'Grupo 2'} (${fam}) manteniendo la mano en trastes ${assign.zone}`,
+                        chordSymbol: `${assign.keyLabel} ${assign.scaleLabel}`,
+                        groupKey: isG1 ? 'group1' : 'group2',
+                        bassMidi: rootBass,
+                        voicing: v,
+                        getSpelling,
+                        root: assign.rootKey,
+                        scaleType: assign.scaleType,
+                        beats: 2,
+                        comboText: lesson.comboName
+                    });
+                }
+            }
+
+            // Stage 4: Real Repertoire Section (first 4 bars of the target Jazz standard!)
+            const styles = (GMC.jazzData && GMC.jazzData.JAZZ_STYLES) || [];
+            const stObj = styles.find(s => s.id === lesson.repertoire.styleId) || styles[0];
+            const tuneObj = stObj && (stObj.tunes.find(t => t.id === lesson.repertoire.tuneId) || stObj.tunes[0]);
+            if (tuneObj && Array.isArray(tuneObj.bars)) {
+                let repPrevMidis = null;
+                tuneObj.bars.slice(0, 4).forEach((bar, bIdx) => {
+                    const bScale = generateScale(bar.root, bar.scaleType);
+                    const bComp = bScale.slice(1);
+                    const { spellings: bSpell } = getDefaultSpellingsForScale(bar.root, bar.scaleType);
+                    const bGetSpell = (n) => bSpell[findCanonicalNote(n)] || n;
+                    const barPairIdx = lesson.comboMode === 'mix' ? (bIdx % 4) : pIdx;
+                    const barPairing = (assign.voicing === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS)[barPairIdx];
+
+                    [1, 2].forEach(gNum => {
+                        const indices = gNum === 1 ? barPairing.group1 : barPairing.group2;
+                        const fam = gNum === 1 ? barPairing.family1 : barPairing.family2;
+                        const ord = getInversionNotes(bComp, indices, 0, assign.voicing);
+                        const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, repPrevMidis);
+                        if (v) {
+                            repPrevMidis = v.midis;
+                            steps.push({
+                                stage: 4,
+                                stageLabel: `Etapa 4/4 · Repertorio: ${tuneObj.title}`,
+                                coachText: `Compás ${bIdx + 1}: ${bar.symbol} — aplica G${gNum} (${fam}) enlazado`,
+                                chordSymbol: `C.${bIdx + 1}: ${bar.symbol}`,
+                                groupKey: gNum === 1 ? 'group1' : 'group2',
+                                bassMidi: bar.bassMidi,
+                                voicing: v,
+                                getSpelling: bGetSpell,
+                                root: bar.root,
+                                scaleType: bar.scaleType,
+                                beats: 2,
+                                barIdx: bIdx,
+                                tuneBars: tuneObj.bars.slice(0, 4),
+                                comboText: `#${barPairIdx + 1} ${barPairing.family1} / ${barPairing.family2}`
+                            });
+                        }
+                    });
+                });
+            }
+
+            return steps;
+        };
+
+        const stopGuided = () => {
+            isRunning = false;
+            lastGuidedMidi = null;
+            if (stepTimer) {
+                clearTimeout(stepTimer);
+                stepTimer = null;
+            }
+            stopAllSequences();
+            const startBtn = document.getElementById('studyStartGuidedBtn');
+            if (startBtn) {
+                startBtn.textContent = '▶ Iniciar Práctica Guiada Automática';
+                startBtn.classList.remove('active-toggle');
+            }
+        };
+
+        const renderLiveStep = (step, stepIndex, totalSteps) => {
+            const stageEl = document.getElementById('studyLiveStageBox');
+            if (!stageEl || !step) return;
+
+            const showFingering = typeof getShowFingering === 'function' ? getShowFingering() : false;
+            const labelMode = typeof getLabelDisplayMode === 'function' ? getLabelDisplayMode() : 'notes';
+            const tuning = getActiveTuning();
+            const getLabel = (n) => labelMode === 'intervals'
+                ? (getIntervalLabel(n, step.root, step.scaleType) || step.getSpelling(n))
+                : step.getSpelling(n);
+
+            const pct = Math.round(((stepIndex + 1) / totalSteps) * 100);
+            const scaleDef = SCALE_TYPES[step.scaleType] || SCALE_TYPES.id01;
+
+            // Update stepper highlight
+            container.querySelectorAll('.guided-stepper-item').forEach(el => {
+                const stNum = Number(el.dataset.stage);
+                el.classList.toggle('is-active', stNum === step.stage);
+                el.classList.toggle('is-done', stNum < step.stage);
+            });
+
+            stageEl.innerHTML = `
+                <div class="guided-live-banner">
+                    <div class="guided-banner-top">
+                        <span class="step-badge">${step.stageLabel}</span>
+                        <span class="system-badge">${step.comboText} · ${step.chordSymbol} (${scaleDef.name})</span>
+                    </div>
+                    <p class="guided-coach-text">🎙️ ${step.coachText}</p>
+                    <div class="study-progress-track" style="height:6px;margin:0.35rem 0 0;">
+                        <div class="study-progress-fill" style="width:${pct}%"></div>
+                    </div>
+                </div>
+                ${step.tuneBars ? `
+                    <div class="guided-rep-bars">
+                        ${step.tuneBars.map((b, i) => `
+                            <span class="guided-rep-bar-pill ${i === step.barIdx ? 'is-active' : ''}">C.${i + 1}: ${b.symbol}</span>
+                        `).join('')}
+                    </div>
+                ` : ''}
+                <div class="guided-visuals-row" id="studyGuidedVisuals"></div>
+            `;
+
+            const visualsEl = document.getElementById('studyGuidedVisuals');
+            if (visualsEl) {
+                const diagWrap = document.createElement('div');
+                diagWrap.className = 'visual-box';
+                diagWrap.innerHTML = `<span class="visual-box-label">${tuning.shortName} · ${step.groupKey === 'group1' ? 'Grupo 1' : 'Grupo 2'}</span>`;
+                diagWrap.appendChild(createChordDiagramSVG(step.voicing, {
+                    groupClass: step.groupKey,
+                    getLabel,
+                    showFingering
+                }));
+
+                const staffWrap = document.createElement('div');
+                staffWrap.className = 'visual-box';
+                staffWrap.innerHTML = `<span class="visual-box-label">Partitura (${tuning.clefLabel})</span>`;
+                staffWrap.appendChild(createStaffSVG(step.voicing.notes, {
+                    groupClass: step.groupKey,
+                    getNoteSpelling: step.getSpelling
+                }));
+
+                visualsEl.appendChild(diagWrap);
+                visualsEl.appendChild(staffWrap);
+            }
+
+            // Update guided fretboard showing ONLY exact sounding frets!
+            const fingerMap = step.voicing.fingerMap || {};
+            const exactPositions = (step.voicing.notes || [])
+                .filter(n => n.string >= 0 && n.fret >= 0)
+                .map(n => ({
+                    string: n.string,
+                    fret: n.fret,
+                    note: n.note,
+                    group: step.groupKey,
+                    finger: fingerMap[`${n.string}:${n.fret}`] || (n.fret === 0 ? '0' : null)
+                }));
+
+            updateFretboard(FRETBOARD_ID, {
+                rootNote: null,
+                scaleNotes: exactPositions.map(p => p.note),
+                getLabel,
+                zone: 'all',
+                exactPositions,
+                showFingering
+            });
+        };
+
+        const runNextQueueStep = () => {
+            if (!isRunning) return;
+            const activeLesson = STUDY_LESSONS[activeLessonIdx] || STUDY_LESSONS[0];
+            const assign = getAssignment(activeLesson, false);
+
+            if (queueIdx >= queue.length) {
+                // Lesson automatically completed!
+                stopGuided();
+                const st = getLessonState(progress, activeLesson.id);
+                const firstTime = !st.guidedDone;
+                st.guidedDone = true;
+                st.stagesDone = 4;
+                if (firstTime) {
+                    bumpStreakAndXp(100);
+                    completionBannerMsg = `🎉 ¡Lección ${activeLesson.number} (${activeLesson.comboName}) completada automáticamente! +100 XP`;
+                } else {
+                    bumpStreakAndXp(25);
+                    completionBannerMsg = `🔥 ¡Práctica de repaso completada! +25 XP`;
+                }
+                render();
+                return;
+            }
+
+            const step = queue[queueIdx];
+            const bpm = typeof getBpm === 'function' ? getBpm() : 100;
+            const quarterMs = (60 / bpm) * 1000;
+            const stepWindowMs = quarterMs * step.beats;
+
+            renderLiveStep(step, queueIdx, queue.length);
+
+            if (metronomeOn) playMetronomeClick(true);
+            playBassNote(step.bassMidi, (stepWindowMs / 1000) * 0.95);
+
+            const stageEl = document.getElementById('studyLiveStageBox');
+            const useArp = assign.exec.style === 'arpeggio' || (assign.exec.style === 'combined' && (queueIdx % 2 === 1));
+
+            if (useArp) {
+                const res = playArpeggio(step.voicing.notes, [], {
+                    pattern: assign.exec.pat,
+                    stepIdx: queueIdx,
+                    lastMidi: lastGuidedMidi,
+                    stepMs: Math.max(120, stepWindowMs / 3.2),
+                    stopPrevious: true,
+                    silent: muteTriads,
+                    onEachNote: (info) => {
+                        highlightSoundedNote(FRETBOARD_ID, {
+                            midi: info.midi,
+                            string: info.string,
+                            fret: info.fret,
+                            durationMs: info.durationMs
+                        });
+                        highlightStaffNote(info.midi, info.durationMs, stageEl, info.stepNum);
+                    }
+                });
+                if (res && typeof res.endMidi === 'number') lastGuidedMidi = res.endMidi;
+            } else {
+                step.voicing.notes.forEach((n, i) => {
+                    if (!muteTriads) {
+                        triggerMidiNote(n.midi, (stepWindowMs / 1000) * 0.9, i * 0.024);
+                    }
+                    highlightSoundedNote(FRETBOARD_ID, { ...n, durationMs: stepWindowMs * 0.88 });
+                    highlightStaffNote(n.midi, stepWindowMs * 0.88, stageEl, null);
+                });
+                if (step.voicing.notes.length > 0) {
+                    lastGuidedMidi = step.voicing.notes[step.voicing.notes.length - 1].midi;
+                }
+            }
+
+            queueIdx++;
+            stepTimer = setTimeout(runNextQueueStep, stepWindowMs);
+        };
+
+        const startGuided = () => {
+            if (isRunning) {
+                stopGuided();
+                return;
+            }
+            completionBannerMsg = '';
+            const activeLesson = STUDY_LESSONS[activeLessonIdx] || STUDY_LESSONS[0];
+            const assign = getAssignment(activeLesson, false);
+            queue = buildGuidedQueue(activeLesson, assign);
+            queueIdx = 0;
+            lastGuidedMidi = null;
+            isRunning = true;
+
+            const startBtn = document.getElementById('studyStartGuidedBtn');
+            if (startBtn) {
+                startBtn.textContent = '⏸ Pausar Práctica Guiada';
+                startBtn.classList.add('active-toggle');
+            }
+            runNextQueueStep();
+        };
+
+        const skipToNextStage = () => {
+            if (!isRunning || queue.length === 0) return;
+            const currentStage = queue[Math.max(0, queueIdx - 1)] ? queue[Math.max(0, queueIdx - 1)].stage : 1;
+            const nextIdx = queue.findIndex(s => s.stage > currentStage);
+            if (stepTimer) clearTimeout(stepTimer);
+            stopAllSequences();
+            queueIdx = nextIdx >= 0 ? nextIdx : queue.length;
+            runNextQueueStep();
+        };
+
         const render = () => {
             const completedCount = countCompletedLessons(progress);
             const pct = Math.round((completedCount / STUDY_LESSONS.length) * 100);
@@ -358,51 +758,43 @@
             const activeLesson = STUDY_LESSONS[activeLessonIdx] || STUDY_LESSONS[0];
             const lState = getLessonState(progress, activeLesson.id);
             const assign = getAssignment(activeLesson, false);
+            const previewQueue = buildGuidedQueue(activeLesson, assign);
 
             container.innerHTML = `
-                <!-- Panel de Gamificación y Progreso -->
+                <!-- Gamificación y Seguimiento -->
                 <div class="step-card study-gamify-card">
                     <div class="study-gamify-top">
                         <div class="study-level-block">
                             <span class="step-badge">${lvl.name}</span>
-                            <h2 class="step-title">Plan Sistematizado GMC (11 Lecciones)</h2>
+                            <h2 class="step-title">Entrenador Guiado GMC (Automático)</h2>
                         </div>
                         <div class="study-stats-row">
                             <span class="study-stat-pill xp-pill">⭐ ${progress.xp} XP</span>
                             <span class="study-stat-pill streak-pill">🔥 Racha: ${progress.streak}d</span>
-                            <span class="study-stat-pill pct-pill">📊 Dominio: ${completedCount}/${STUDY_LESSONS.length} (${pct}%)</span>
+                            <span class="study-stat-pill pct-pill">📊 ${completedCount}/${STUDY_LESSONS.length} (${pct}%)</span>
                         </div>
                     </div>
-
-                    <div class="study-progress-track" aria-label="Progreso global">
-                        <div class="study-progress-fill" style="width:${pct}%"></div>
-                    </div>
+                    <div class="study-progress-track"><div class="study-progress-fill" style="width:${pct}%"></div></div>
                     <p class="study-next-level-hint">
-                        ${nextLvl ? `Te faltan <strong>${Math.max(0, nextLvl.minXp - progress.xp)} XP</strong> para alcanzar <em>${nextLvl.name}</em>.` : '🏆 ¡Has alcanzado el nivel máximo de Maestría GMC!'}
+                        ${nextLvl ? `Faltan <strong>${Math.max(0, nextLvl.minXp - progress.xp)} XP</strong> para <em>${nextLvl.name}</em>.` : '🏆 ¡Nivel máximo de Maestría GMC alcanzado!'}
                     </p>
-
                     <div class="study-badges-row">
-                        ${BADGES.map(b => {
-                            const unlocked = b.check(progress);
-                            return `<span class="study-badge-chip ${unlocked ? 'is-unlocked' : ''}" title="${b.desc}">${b.icon} ${b.title}</span>`;
-                        }).join('')}
+                        ${BADGES.map(b => `<span class="study-badge-chip ${b.check(progress) ? 'is-unlocked' : ''}" title="${b.desc}">${b.icon} ${b.title}</span>`).join('')}
                     </div>
                 </div>
 
-                <!-- Mapa Horizontal de las 11 Lecciones -->
+                <!-- Ruta de 11 Lecciones -->
                 <div class="step-card jazz-compact-card">
                     <div class="study-map-header">
-                        <h3 class="step-title">Ruta de Estudio (10 Combinaciones + Integración)</h3>
+                        <h3 class="step-title">Ruta Sistematizada (10 Combinaciones + Integración)</h3>
                         <button id="studyResetProgressBtn" type="button" class="btn btn-secondary btn-sm">↺ Reiniciar</button>
                     </div>
-                    <div id="studyLessonStrip" class="jazz-horizontal-strip study-lesson-strip">
+                    <div class="jazz-horizontal-strip study-lesson-strip">
                         ${STUDY_LESSONS.map((l, idx) => {
                             const done = isLessonComplete(progress, l.id);
-                            const st = progress.lessons[l.id] || {};
-                            const stepsDone = [st.explored, st.quizPassed, st.applied].filter(Boolean).length;
                             return `
                                 <button type="button" class="study-lesson-pill ${idx === activeLessonIdx ? 'is-active' : ''} ${done ? 'is-done' : ''}" data-lesson-idx="${idx}">
-                                    <span class="study-pill-num">L.${l.number} ${done ? '✓' : `(${stepsDone}/3)`}</span>
+                                    <span class="study-pill-num">Lección ${l.number} ${done ? '✅' : ''}</span>
                                     <span class="study-pill-name">${l.comboName}</span>
                                 </button>
                             `;
@@ -410,98 +802,145 @@
                     </div>
                 </div>
 
-                <!-- Tarjeta de Lección Activa -->
+                <!-- Estudio Guiado Automático Paso a Paso -->
                 <div class="step-card study-active-lesson">
                     <div class="study-lesson-header">
                         <div>
                             <span class="step-badge">${activeLesson.level} · ${activeLesson.comboName}</span>
-                            <h3 class="step-title" style="margin-top:0.35rem;">Lección ${activeLesson.number}: ${activeLesson.title}</h3>
+                            <h3 class="step-title" style="margin-top:0.3rem;">Lección ${activeLesson.number}: ${activeLesson.title}</h3>
                             <p class="step-desc" style="margin-bottom:0;">${activeLesson.goal}</p>
                         </div>
                         <button id="studyRandomizeBtn" type="button" class="btn btn-secondary btn-sm">🎲 Nueva Práctica Aleatoria</button>
                     </div>
 
-                    <!-- Asignación práctica aleatoria de uso recurrente -->
+                    ${completionBannerMsg ? `
+                        <div class="guided-complete-banner">
+                            <span>${completionBannerMsg}</span>
+                            ${activeLessonIdx < STUDY_LESSONS.length - 1 ? `<button id="studyNextLessonBtn" type="button" class="btn btn-primary btn-sm">⏭ Siguiente Lección (${activeLesson.number + 1})</button>` : ''}
+                        </div>
+                    ` : ''}
+
                     <div class="study-assignment-box">
-                        <span class="study-assign-label">🎯 Práctica sugerida (escalas de uso recurrente):</span>
                         <div class="study-assign-pills">
                             <span class="g3-pill">Tonalidad: <strong>${assign.keyLabel}</strong></span>
                             <span class="g3-pill">Escala: <strong>${assign.scaleLabel}</strong></span>
                             <span class="g3-pill">Voicing: <strong>${assign.voicingLabel}</strong></span>
                             <span class="g3-pill">Ejecución: <strong>${assign.exec.label}</strong></span>
-                            <span class="g3-pill">Zona: <strong>Trastes ${assign.zone}</strong></span>
+                            <span class="g3-pill">Repertorio: <strong>${activeLesson.repertoire.section}</strong></span>
                         </div>
                     </div>
 
-                    <!-- 3 Pasos Sistematizados -->
-                    <div class="study-steps-grid">
-                        <!-- Paso 1 -->
-                        <div class="study-step-box ${lState.explored ? 'is-done' : ''}">
-                            <div class="study-step-top">
-                                <span class="study-step-num">Paso 1 · +25 XP</span>
-                                <span class="study-step-check">${lState.explored ? '✅ Completado' : '⏳ Pendiente'}</span>
-                            </div>
-                            <h4>Explorar y Escuchar el Par GMC</h4>
-                            <p>Abre el par <strong>${activeLesson.comboName}</strong> en <strong>${assign.keyLabel} ${assign.scaleLabel}</strong> (${assign.scaleContext}) y recorre sus inversiones.</p>
-                            <button id="studyGoExplorerBtn" type="button" class="btn btn-primary btn-sm">🔬 Practicar en Explorador</button>
-                        </div>
+                    <!-- Stepper de las 4 Etapas Automáticas -->
+                    <div class="guided-stepper">
+                        <span class="guided-stepper-item is-active" data-stage="1">1. Grupo 1</span>
+                        <span class="guided-stepper-item" data-stage="2">2. Grupo 2</span>
+                        <span class="guided-stepper-item" data-stage="3">3. Enlace G1↔G2</span>
+                        <span class="guided-stepper-item" data-stage="4">4. Repertorio Real</span>
+                    </div>
 
-                        <!-- Paso 2: Quiz Interactivo -->
-                        <div class="study-step-box ${lState.quizPassed ? 'is-done' : ''}">
-                            <div class="study-step-top">
-                                <span class="study-step-num">Paso 2 · +35 XP</span>
-                                <span class="study-step-check">${lState.quizPassed ? '✅ Superado' : '⏳ Pendiente'}</span>
-                            </div>
-                            <h4>Reto de Conocimiento</h4>
-                            <p class="study-quiz-q">${activeLesson.quiz.question}</p>
-                            <div class="study-quiz-options">
-                                ${activeLesson.quiz.options.map((opt, oIdx) => `
-                                    <button type="button" class="btn btn-secondary btn-sm study-quiz-opt" data-opt-idx="${oIdx}">${opt}</button>
-                                `).join('')}
-                            </div>
-                            <p id="studyQuizFeedback" class="study-quiz-feedback">${lState.quizPassed ? `✅ ${activeLesson.quiz.explanation}` : ''}</p>
-                        </div>
+                    <!-- Controles de Práctica Automática -->
+                    <div class="guided-transport-bar">
+                        <button id="studyStartGuidedBtn" type="button" class="btn btn-play btn-sm">▶ Iniciar Práctica Guiada Automática</button>
+                        <button id="studyStopGuidedBtn" type="button" class="btn btn-secondary btn-sm">■ Detener</button>
+                        <button id="studySkipStageBtn" type="button" class="btn btn-secondary btn-sm">⏭ Siguiente Etapa</button>
+                        <button id="studyMuteTriadsBtn" type="button" class="btn btn-secondary btn-sm ${muteTriads ? 'btn-muted' : ''}">${muteTriads ? '🔇 Solo Bajo' : '🎸 Tríadas: On'}</button>
+                        <button id="studyMetroBtn" type="button" class="btn btn-secondary btn-sm ${metronomeOn ? 'active-toggle' : ''}">🥁</button>
+                        <button id="studyOpenRepBtn" type="button" class="btn btn-primary btn-sm">🎷 Ver Tema Completo</button>
+                        <button id="studyOpenExpBtn" type="button" class="btn btn-secondary btn-sm">🔬 Abrir en Explorador</button>
+                    </div>
 
-                        <!-- Paso 3: Aplicación Real en Repertorio -->
-                        <div class="study-step-box ${lState.applied ? 'is-done' : ''}">
-                            <div class="study-step-top">
-                                <span class="study-step-num">Paso 3 · +40 XP</span>
-                                <span class="study-step-check">${lState.applied ? '✅ Aplicado' : '⏳ Pendiente'}</span>
-                            </div>
-                            <h4>Aplicación Real en Repertorio</h4>
-                            <p>Aplica <strong>${activeLesson.comboName}</strong> directamente en: <strong>${activeLesson.repertoire.section}</strong>.</p>
-                            <button id="studyGoRepertoireBtn" type="button" class="btn btn-play btn-sm">🎷 Aplicar en Repertorio</button>
+                    <!-- Escenario en Vivo (Diagrama + Partitura + Progreso) -->
+                    <div id="studyLiveStageBox" class="guided-live-stage"></div>
+
+                    <!-- Mástil Guiado en Tiempo Real -->
+                    <div id="${FRETBOARD_ID}" class="visualizer-container" style="margin-top:0.65rem;"></div>
+
+                    <!-- Reto Bonus de Conocimiento (+35 XP) -->
+                    <div class="study-step-box ${lState.quizPassed ? 'is-done' : ''}" style="margin-top:0.85rem;">
+                        <div class="study-step-top">
+                            <span class="study-step-num">🧠 Reto Bonus de Conocimiento · +35 XP</span>
+                            <span class="study-step-check">${lState.quizPassed ? '✅ Superado' : '⏳ Opcional'}</span>
                         </div>
+                        <p class="study-quiz-q">${activeLesson.quiz.question}</p>
+                        <div class="study-quiz-options">
+                            ${activeLesson.quiz.options.map((opt, oIdx) => `
+                                <button type="button" class="btn btn-secondary btn-sm study-quiz-opt" data-opt-idx="${oIdx}">${opt}</button>
+                            `).join('')}
+                        </div>
+                        <p id="studyQuizFeedback" class="study-quiz-feedback">${lState.quizPassed ? `✅ ${activeLesson.quiz.explanation}` : ''}</p>
                     </div>
                 </div>
             `;
 
-            // Bind lesson pills
+            // Initialize guided fretboard & preview Step 1
+            createFretboard(FRETBOARD_ID, 15, (midi, el, posMeta) => {
+                GMC.audio.playAndHighlightMidi(midi, el, 1.0, posMeta);
+                highlightSoundedNote(FRETBOARD_ID, { midi, ...posMeta, durationMs: 700 });
+            });
+            if (previewQueue.length > 0) {
+                renderLiveStep(previewQueue[0], 0, previewQueue.length);
+            }
+
+            // Wire Events
             container.querySelectorAll('.study-lesson-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
+                    stopGuided();
+                    completionBannerMsg = '';
                     activeLessonIdx = parseInt(btn.dataset.lessonIdx, 10) || 0;
                     render();
                 });
             });
 
-            // Randomize button
             const randBtn = document.getElementById('studyRandomizeBtn');
             if (randBtn) {
                 randBtn.addEventListener('click', () => {
+                    stopGuided();
                     getAssignment(activeLesson, true);
                     render();
                 });
             }
 
-            // Step 1: Go to Explorer
-            const goExpBtn = document.getElementById('studyGoExplorerBtn');
-            if (goExpBtn) {
-                goExpBtn.addEventListener('click', () => {
-                    const st = getLessonState(progress, activeLesson.id);
-                    if (!st.explored) {
-                        st.explored = true;
-                        bumpStreakAndXp(25);
-                    }
+            const startBtn = document.getElementById('studyStartGuidedBtn');
+            if (startBtn) startBtn.addEventListener('click', startGuided);
+
+            const stopBtn = document.getElementById('studyStopGuidedBtn');
+            if (stopBtn) stopBtn.addEventListener('click', stopGuided);
+
+            const skipBtn = document.getElementById('studySkipStageBtn');
+            if (skipBtn) skipBtn.addEventListener('click', skipToNextStage);
+
+            const muteBtn = document.getElementById('studyMuteTriadsBtn');
+            if (muteBtn) {
+                muteBtn.addEventListener('click', () => {
+                    muteTriads = !muteTriads;
+                    muteBtn.classList.toggle('btn-muted', muteTriads);
+                    muteBtn.textContent = muteTriads ? '🔇 Solo Bajo' : '🎸 Tríadas: On';
+                });
+            }
+
+            const metroBtn = document.getElementById('studyMetroBtn');
+            if (metroBtn) {
+                metroBtn.addEventListener('click', () => {
+                    metronomeOn = !metronomeOn;
+                    metroBtn.classList.toggle('active-toggle', metronomeOn);
+                });
+            }
+
+            const nextLessonBtn = document.getElementById('studyNextLessonBtn');
+            if (nextLessonBtn) {
+                nextLessonBtn.addEventListener('click', () => {
+                    stopGuided();
+                    completionBannerMsg = '';
+                    activeLessonIdx = Math.min(STUDY_LESSONS.length - 1, activeLessonIdx + 1);
+                    render();
+                    startGuided();
+                });
+            }
+
+            const openExpBtn = document.getElementById('studyOpenExpBtn');
+            if (openExpBtn) {
+                openExpBtn.addEventListener('click', () => {
+                    stopGuided();
                     if (typeof onPracticeInExplorer === 'function') {
                         onPracticeInExplorer({
                             root: assign.rootKey,
@@ -512,11 +951,27 @@
                             arpPattern: assign.exec.pat
                         });
                     }
-                    render();
                 });
             }
 
-            // Step 2: Quiz options
+            const openRepBtn = document.getElementById('studyOpenRepBtn');
+            if (openRepBtn) {
+                openRepBtn.addEventListener('click', () => {
+                    stopGuided();
+                    if (typeof onApplyInRepertoire === 'function') {
+                        onApplyInRepertoire({
+                            styleId: activeLesson.repertoire.styleId,
+                            tuneId: activeLesson.repertoire.tuneId,
+                            comboMode: activeLesson.comboMode,
+                            voicing: assign.voicing,
+                            playStyle: assign.exec.style,
+                            arpPattern: assign.exec.pat,
+                            zone: assign.zone
+                        });
+                    }
+                });
+            }
+
             const feedbackEl = document.getElementById('studyQuizFeedback');
             container.querySelectorAll('.study-quiz-opt').forEach(optBtn => {
                 optBtn.addEventListener('click', () => {
@@ -532,47 +987,22 @@
                             feedbackEl.className = 'study-quiz-feedback is-correct';
                         }
                         setTimeout(render, 650);
-                    } else {
-                        if (feedbackEl) {
-                            feedbackEl.textContent = '❌ Intenta de nuevo. Recuerda la estructura de la escala comprimida GMC.';
-                            feedbackEl.className = 'study-quiz-feedback is-wrong';
-                        }
+                    } else if (feedbackEl) {
+                        feedbackEl.textContent = '❌ Intenta de nuevo. Piensa en la estructura de la escala comprimida GMC.';
+                        feedbackEl.className = 'study-quiz-feedback is-wrong';
                     }
                 });
             });
 
-            // Step 3: Apply in Repertoire
-            const goRepBtn = document.getElementById('studyGoRepertoireBtn');
-            if (goRepBtn) {
-                goRepBtn.addEventListener('click', () => {
-                    const st = getLessonState(progress, activeLesson.id);
-                    if (!st.applied) {
-                        st.applied = true;
-                        bumpStreakAndXp(40);
-                    }
-                    if (typeof onApplyInRepertoire === 'function') {
-                        onApplyInRepertoire({
-                            styleId: activeLesson.repertoire.styleId,
-                            tuneId: activeLesson.repertoire.tuneId,
-                            comboMode: activeLesson.comboMode,
-                            voicing: assign.voicing,
-                            playStyle: assign.exec.style,
-                            arpPattern: assign.exec.pat,
-                            zone: assign.zone
-                        });
-                    }
-                    render();
-                });
-            }
-
-            // Reset progress
             const resetBtn = document.getElementById('studyResetProgressBtn');
             if (resetBtn) {
                 resetBtn.addEventListener('click', () => {
                     if (global.confirm('¿Deseas reiniciar todo tu progreso y XP del Plan de Estudio?')) {
+                        stopGuided();
                         progress = { xp: 0, streak: 0, lastPracticeDate: null, lessons: {} };
                         saveProgress(progress);
                         activeLessonIdx = 0;
+                        completionBannerMsg = '';
                         render();
                     }
                 });
@@ -582,7 +1012,10 @@
         render();
 
         return {
-            refresh: render
+            refresh: () => {
+                if (!isRunning) render();
+            },
+            stop: stopGuided
         };
     };
 
