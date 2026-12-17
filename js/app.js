@@ -62,9 +62,14 @@
 
         const tabExplorerBtn = document.getElementById('tabExplorerBtn');
         const tabJazzBtn = document.getElementById('tabJazzBtn');
+        const tabStudyBtn = document.getElementById('tabStudyBtn');
         const explorerView = document.getElementById('explorerView');
         const jazzRepertoireView = document.getElementById('jazzRepertoireView');
+        const studyPlanView = document.getElementById('studyPlanView');
+        const toolControls = document.getElementById('toolControls');
         const explorerOnlyControls = document.getElementById('explorerOnlyControls');
+        const moreToolsBtn = document.getElementById('moreToolsBtn');
+        const secondaryToolsRow = document.getElementById('secondaryToolsRow');
 
         const modeSelect = document.getElementById('modeSelect');
         const scaleTypeGroup = document.getElementById('scaleTypeGroup');
@@ -170,6 +175,7 @@
         let g3ExactFretPositions = []; // Only the exact frets currently used by Group 3
 
         let jazzController = null;
+        let studyPlanController = null;
         let introTimer = null;
         let pitchBadgeTimer = null;
         const recentSoundedMidis = new Set();
@@ -217,29 +223,53 @@
 
         // ==================== VIEW TABS ====================
         const switchTab = (tab) => {
-            activeTab = tab === 'jazz' ? 'jazz' : 'explorer';
+            activeTab = (tab === 'jazz' || tab === 'study') ? tab : 'explorer';
             stopAllSequences();
-            if (jazzController && activeTab === 'explorer') {
+            if (jazzController && activeTab !== 'jazz') {
                 jazzController.stop();
             }
 
+            const isExplorer = activeTab === 'explorer';
             const isJazz = activeTab === 'jazz';
-            explorerView.classList.toggle('hidden', isJazz);
-            explorerOnlyControls.classList.toggle('hidden', isJazz);
-            jazzRepertoireView.classList.toggle('hidden', !isJazz);
+            const isStudy = activeTab === 'study';
 
-            tabExplorerBtn.classList.toggle('is-active', !isJazz);
-            tabExplorerBtn.setAttribute('aria-selected', String(!isJazz));
+            explorerView.classList.toggle('hidden', !isExplorer);
+            jazzRepertoireView.classList.toggle('hidden', !isJazz);
+            if (studyPlanView) studyPlanView.classList.toggle('hidden', !isStudy);
+            explorerOnlyControls.classList.toggle('hidden', !isExplorer);
+            if (toolControls) toolControls.classList.toggle('hidden', isStudy);
+
+            tabExplorerBtn.classList.toggle('is-active', isExplorer);
+            tabExplorerBtn.setAttribute('aria-selected', String(isExplorer));
             tabJazzBtn.classList.toggle('is-active', isJazz);
             tabJazzBtn.setAttribute('aria-selected', String(isJazz));
+            if (tabStudyBtn) {
+                tabStudyBtn.classList.toggle('is-active', isStudy);
+                tabStudyBtn.setAttribute('aria-selected', String(isStudy));
+            }
 
             if (isJazz && jazzController) {
                 jazzController.refresh();
+            }
+            if (isStudy && studyPlanController) {
+                studyPlanController.refresh();
             }
         };
 
         tabExplorerBtn.addEventListener('click', () => switchTab('explorer'));
         tabJazzBtn.addEventListener('click', () => switchTab('jazz'));
+        if (tabStudyBtn) {
+            tabStudyBtn.addEventListener('click', () => switchTab('study'));
+        }
+
+        if (moreToolsBtn && secondaryToolsRow) {
+            moreToolsBtn.addEventListener('click', () => {
+                const open = secondaryToolsRow.classList.toggle('is-expanded');
+                moreToolsBtn.setAttribute('aria-expanded', String(open));
+                moreToolsBtn.classList.toggle('active-toggle', open);
+                moreToolsBtn.textContent = open ? '⚙️ Ocultar ajustes' : '⚙️ Más ajustes';
+            });
+        }
 
         // ==================== FINGERING TOGGLE ====================
         const updateFingeringButtonUI = () => {
@@ -1755,6 +1785,54 @@
                         scaleTypeSelect.value = scaleType;
                         currentSelectedPairingIndex = typeof pairingIdx === 'number' ? pairingIdx : 0;
                         renderApp('major');
+                        saveSettings();
+                    }
+                });
+            }
+
+            // Initialize Study Plan Controller
+            if (GMC.studyPlan && typeof GMC.studyPlan.createController === 'function') {
+                studyPlanController = GMC.studyPlan.createController({
+                    onPracticeInExplorer: ({ root, scaleType, pairingIdx, voicing, playStyle, arpPattern }) => {
+                        if (voicing) {
+                            triadVoicingSelect.value = voicing;
+                            currentGmcPairings = voicing === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS;
+                        }
+                        if (playStyle && playStyleSelect) {
+                            playStyleSelect.value = playStyle;
+                            playStyleMode = playStyle;
+                            if (arpPatternGroup) arpPatternGroup.classList.toggle('hidden', playStyle === 'plaque');
+                        }
+                        if (arpPattern && arpPatternSelect) {
+                            arpPatternSelect.value = arpPattern;
+                            arpPatternMode = arpPattern;
+                        }
+                        switchTab('explorer');
+                        modeSelect.value = 'major';
+                        scaleSelect.value = root;
+                        scaleTypeSelect.value = scaleType;
+                        currentSelectedPairingIndex = typeof pairingIdx === 'number' ? pairingIdx : 0;
+                        renderApp('major');
+                        saveSettings();
+                    },
+                    onApplyInRepertoire: ({ styleId, tuneId, comboMode, voicing, playStyle, arpPattern, zone }) => {
+                        if (voicing) {
+                            triadVoicingSelect.value = voicing;
+                            currentGmcPairings = voicing === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS;
+                        }
+                        if (playStyle && playStyleSelect) {
+                            playStyleSelect.value = playStyle;
+                            playStyleMode = playStyle;
+                            if (arpPatternGroup) arpPatternGroup.classList.toggle('hidden', playStyle === 'plaque');
+                        }
+                        if (arpPattern && arpPatternSelect) {
+                            arpPatternSelect.value = arpPattern;
+                            arpPatternMode = arpPattern;
+                        }
+                        switchTab('jazz');
+                        if (jazzController && typeof jazzController.loadLessonTarget === 'function') {
+                            jazzController.loadLessonTarget({ styleId, tuneId, comboMode, zone });
+                        }
                         saveSettings();
                     }
                 });
