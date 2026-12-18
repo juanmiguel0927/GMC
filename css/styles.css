@@ -3388,3 +3388,81 @@ body {
         padding-top: 0.6rem;
     }
 }
+
+/* ==================== INTERACTIVE 4-STAGE STEPPER & MANUAL STUDY NAV ==================== */
+.guided-stepper-item {
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.guided-stepper-item:hover:not(.is-active) {
+    border-color: var(--accent-cyan);
+    background: var(--bg-control-hover);
+}
+
+.guided-stepper-item.is-visited:not(.is-active) {
+    border-color: #10b981;
+    background: rgba(16, 185, 129, 0.14);
+    color: #059669;
+}
+
+[data-theme="dark"] .guided-stepper-item.is-visited:not(.is-active) {
+    color: #34d399;
+}
+
+.btn-play.is-locked,
+.btn-play:disabled {
+    background: var(--bg-control);
+    border-color: var(--border-strong);
+    color: var(--text-muted);
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+.guided-manual-nav {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.guided-stage-chips {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    justify-content: flex-start;
+    gap: 0.35rem;
+    padding: 0.15rem 0.1rem 0.3rem;
+    scrollbar-width: thin;
+}
+
+@media (min-width: 720px) {
+    .guided-stage-chips {
+        justify-content: center;
+    }
+}
+
+.guided-item-chip {
+    flex-shrink: 0;
+    background: var(--bg-control);
+    border: 1.5px solid var(--border-strong);
+    color: var(--text-primary);
+    border-radius: 999px;
+    padding: 0.28rem 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.guided-item-chip:hover:not(.is-active) {
+    border-color: var(--accent-cyan);
+}
+
+.guided-item-chip.is-active {
+    background: #0284c7;
+    border-color: #38bdf8;
+    color: #ffffff;
+}

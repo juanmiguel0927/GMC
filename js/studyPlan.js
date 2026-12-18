@@ -262,7 +262,10 @@
 
     const getLessonState = (prog, lessonId) => {
         if (!prog.lessons[lessonId]) {
-            prog.lessons[lessonId] = { guidedDone: false, quizPassed: false, stagesDone: 0 };
+            prog.lessons[lessonId] = { guidedDone: false, quizPassed: false, stagesDone: 0, visitedStages: [1] };
+        }
+        if (!Array.isArray(prog.lessons[lessonId].visitedStages)) {
+            prog.lessons[lessonId].visitedStages = prog.lessons[lessonId].guidedDone ? [1, 2, 3, 4] : [1];
         }
         return prog.lessons[lessonId];
     };
@@ -339,8 +342,45 @@
         let stepTimer = null;
         let queue = [];
         let queueIdx = 0;
+        let manualIdx = 0;
         let lastGuidedMidi = null;
         let completionBannerMsg = '';
+
+        const markStageVisited = (lessonId, stageNum) => {
+            const st = getLessonState(progress, lessonId);
+            if (!st.visitedStages.includes(stageNum)) {
+                st.visitedStages.push(stageNum);
+                st.visitedStages.sort((a, b) => a - b);
+                saveProgress(progress);
+            }
+            return st;
+        };
+
+        const isPlayUnlocked = (lessonId) => {
+            const st = getLessonState(progress, lessonId);
+            return st.guidedDone || [1, 2, 3, 4].every(n => st.visitedStages.includes(n));
+        };
+
+        const updatePlayUnlockUI = () => {
+            const activeLesson = STUDY_LESSONS[activeLessonIdx] || STUDY_LESSONS[0];
+            const st = getLessonState(progress, activeLesson.id);
+            const unlocked = isPlayUnlocked(activeLesson.id);
+            const startBtn = document.getElementById('studyStartGuidedBtn');
+            if (startBtn && !isRunning) {
+                startBtn.disabled = !unlocked;
+                startBtn.classList.toggle('is-locked', !unlocked);
+                startBtn.textContent = unlocked
+                    ? '▶ Iniciar Play Automático (4/4 ✓)'
+                    : `🔒 Play Automático (Repasa 4 etapas: ${st.visitedStages.length}/4)`;
+            }
+            container.querySelectorAll('.guided-stepper-item').forEach(el => {
+                const stNum = Number(el.dataset.stage);
+                const visited = st.visitedStages.includes(stNum);
+                el.classList.toggle('is-visited', visited);
+                const base = el.dataset.baseLabel || el.textContent;
+                el.textContent = visited ? `${base} ✓` : base;
+            });
+        };
 
         const firstIncomplete = STUDY_LESSONS.findIndex(l => !isLessonComplete(progress, l.id));
         if (firstIncomplete >= 0) activeLessonIdx = firstIncomplete;
@@ -556,14 +596,51 @@
             stopAllSequences();
             const startBtn = document.getElementById('studyStartGuidedBtn');
             if (startBtn) {
-                startBtn.textContent = '▶ Iniciar Práctica Guiada Automática';
                 startBtn.classList.remove('active-toggle');
+            }
+            updatePlayUnlockUI();
+        };
+
+        const auditionSingleStep = (step, stepIdx) => {
+            if (!step) return;
+            const activeLesson = STUDY_LESSONS[activeLessonIdx] || STUDY_LESSONS[0];
+            const assign = getAssignment(activeLesson, false);
+            const stageEl = document.getElementById('studyLiveStageBox');
+            const windowMs = 950;
+
+            stopAllSequences();
+            playBassNote(step.bassMidi, 0.95);
+
+            const useArp = assign.exec.style === 'arpeggio';
+            if (useArp) {
+                playArpeggio(step.voicing.notes, [], {
+                    pattern: assign.exec.pat,
+                    stepIdx,
+                    stepMs: 280,
+                    stopPrevious: true,
+                    silent: muteTriads,
+                    onEachNote: (info) => {
+                        highlightSoundedNote(FRETBOARD_ID, { ...info, durationMs: info.durationMs });
+                        highlightStaffNote(info.midi, info.durationMs, stageEl, info.stepNum);
+                    }
+                });
+            } else {
+                step.voicing.notes.forEach((n, i) => {
+                    if (!muteTriads) triggerMidiNote(n.midi, 0.95, i * 0.024);
+                    highlightSoundedNote(FRETBOARD_ID, { ...n, durationMs: windowMs });
+                    highlightStaffNote(n.midi, windowMs, stageEl, null);
+                });
             }
         };
 
-        const renderLiveStep = (step, stepIndex, totalSteps) => {
+        const renderLiveStep = (step, stepIndex, totalSteps, allSteps = queue) => {
             const stageEl = document.getElementById('studyLiveStageBox');
             if (!stageEl || !step) return;
+
+            manualIdx = stepIndex;
+            const activeLesson = STUDY_LESSONS[activeLessonIdx] || STUDY_LESSONS[0];
+            markStageVisited(activeLesson.id, step.stage);
+            updatePlayUnlockUI();
 
             const showFingering = typeof getShowFingering === 'function' ? getShowFingering() : false;
             const labelMode = typeof getLabelDisplayMode === 'function' ? getLabelDisplayMode() : 'notes';
@@ -579,8 +656,17 @@
             container.querySelectorAll('.guided-stepper-item').forEach(el => {
                 const stNum = Number(el.dataset.stage);
                 el.classList.toggle('is-active', stNum === step.stage);
-                el.classList.toggle('is-done', stNum < step.stage);
             });
+
+            // Collect all items belonging to this stage for quick manual jumping
+            const stageItems = (allSteps || []).map((s, idx) => ({ s, idx })).filter(x => x.s.stage === step.stage);
+            const posInStage = Math.max(0, stageItems.findIndex(x => x.idx === stepIndex));
+
+            const getItemChipLabel = (s, i) => {
+                if (s.stage === 1 || s.stage === 2) return INVERSION_NAMES[i] || `Pos ${i + 1}`;
+                if (s.stage === 3) return `${i + 1}. ${s.groupKey === 'group1' ? 'G1' : 'G2'}`;
+                return `${s.chordSymbol} · ${s.groupKey === 'group1' ? 'G1' : 'G2'}`;
+            };
 
             stageEl.innerHTML = `
                 <div class="guided-live-banner">
@@ -593,15 +679,59 @@
                         <div class="study-progress-fill" style="width:${pct}%"></div>
                     </div>
                 </div>
-                ${step.tuneBars ? `
-                    <div class="guided-rep-bars">
-                        ${step.tuneBars.map((b, i) => `
-                            <span class="guided-rep-bar-pill ${i === step.barIdx ? 'is-active' : ''}">C.${i + 1}: ${b.symbol}</span>
-                        `).join('')}
-                    </div>
-                ` : ''}
+
+                <!-- Navegación manual pausada por cada tríada/item de la etapa -->
+                <div class="guided-manual-nav">
+                    <button id="studyPrevItemBtn" type="button" class="btn btn-secondary btn-sm">◀ Anterior</button>
+                    <button id="studyHearItemBtn" type="button" class="btn btn-play btn-sm">♫ Escuchar (${posInStage + 1}/${stageItems.length})</button>
+                    <button id="studyNextItemBtn" type="button" class="btn btn-secondary btn-sm">Siguiente ▶</button>
+                </div>
+
+                <div class="guided-stage-chips">
+                    ${stageItems.map((x, i) => `
+                        <button type="button" class="guided-item-chip ${x.idx === stepIndex ? 'is-active' : ''}" data-step-idx="${x.idx}">
+                            ${getItemChipLabel(x.s, i)}
+                        </button>
+                    `).join('')}
+                </div>
+
                 <div class="guided-visuals-row" id="studyGuidedVisuals"></div>
             `;
+
+            // Bind manual step controls (works cleanly without Play!)
+            const prevBtn = document.getElementById('studyPrevItemBtn');
+            const nextBtn = document.getElementById('studyNextItemBtn');
+            const hearBtn = document.getElementById('studyHearItemBtn');
+            if (prevBtn) {
+                prevBtn.addEventListener('click', () => {
+                    if (isRunning) stopGuided();
+                    const prevIdx = (stepIndex - 1 + allSteps.length) % allSteps.length;
+                    renderLiveStep(allSteps[prevIdx], prevIdx, allSteps.length, allSteps);
+                    auditionSingleStep(allSteps[prevIdx], prevIdx);
+                });
+            }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', () => {
+                    if (isRunning) stopGuided();
+                    const nextIdx = (stepIndex + 1) % allSteps.length;
+                    renderLiveStep(allSteps[nextIdx], nextIdx, allSteps.length, allSteps);
+                    auditionSingleStep(allSteps[nextIdx], nextIdx);
+                });
+            }
+            if (hearBtn) {
+                hearBtn.addEventListener('click', () => {
+                    if (isRunning) stopGuided();
+                    auditionSingleStep(step, stepIndex);
+                });
+            }
+            stageEl.querySelectorAll('.guided-item-chip').forEach(chip => {
+                chip.addEventListener('click', () => {
+                    if (isRunning) stopGuided();
+                    const idx = parseInt(chip.dataset.stepIdx, 10) || 0;
+                    renderLiveStep(allSteps[idx], idx, allSteps.length, allSteps);
+                    auditionSingleStep(allSteps[idx], idx);
+                });
+            });
 
             const visualsEl = document.getElementById('studyGuidedVisuals');
             if (visualsEl) {
@@ -676,7 +806,7 @@
             const quarterMs = (60 / bpm) * 1000;
             const stepWindowMs = quarterMs * step.beats;
 
-            renderLiveStep(step, queueIdx, queue.length);
+            renderLiveStep(step, queueIdx, queue.length, queue);
 
             if (metronomeOn) playMetronomeClick(true);
             playBassNote(step.bassMidi, (stepWindowMs / 1000) * 0.95);
@@ -725,8 +855,11 @@
                 stopGuided();
                 return;
             }
-            completionBannerMsg = '';
             const activeLesson = STUDY_LESSONS[activeLessonIdx] || STUDY_LESSONS[0];
+            if (!isPlayUnlocked(activeLesson.id)) {
+                return;
+            }
+            completionBannerMsg = '';
             const assign = getAssignment(activeLesson, false);
             queue = buildGuidedQueue(activeLesson, assign);
             queueIdx = 0;
@@ -735,7 +868,7 @@
 
             const startBtn = document.getElementById('studyStartGuidedBtn');
             if (startBtn) {
-                startBtn.textContent = '⏸ Pausar Práctica Guiada';
+                startBtn.textContent = '⏸ Pausar Play Automático';
                 startBtn.classList.add('active-toggle');
             }
             runNextQueueStep();
@@ -759,6 +892,8 @@
             const lState = getLessonState(progress, activeLesson.id);
             const assign = getAssignment(activeLesson, false);
             const previewQueue = buildGuidedQueue(activeLesson, assign);
+            queue = previewQueue;
+            const unlocked = isPlayUnlocked(activeLesson.id);
 
             container.innerHTML = `
                 <!-- Gamificación y Seguimiento -->
@@ -830,23 +965,24 @@
                         </div>
                     </div>
 
-                    <!-- Stepper de las 4 Etapas Automáticas -->
-                    <div class="guided-stepper">
-                        <span class="guided-stepper-item is-active" data-stage="1">1. Grupo 1</span>
-                        <span class="guided-stepper-item" data-stage="2">2. Grupo 2</span>
-                        <span class="guided-stepper-item" data-stage="3">3. Enlace G1↔G2</span>
-                        <span class="guided-stepper-item" data-stage="4">4. Repertorio Real</span>
+                    <!-- Stepper interactivo de las 4 Etapas (clic para repasar pausadamente) -->
+                    <div class="guided-stepper" role="tablist" aria-label="Etapas de la lección">
+                        <button type="button" class="guided-stepper-item is-active" data-stage="1" data-base-label="1. Grupo 1">1. Grupo 1</button>
+                        <button type="button" class="guided-stepper-item" data-stage="2" data-base-label="2. Grupo 2">2. Grupo 2</button>
+                        <button type="button" class="guided-stepper-item" data-stage="3" data-base-label="3. Enlace G1↔G2">3. Enlace G1↔G2</button>
+                        <button type="button" class="guided-stepper-item" data-stage="4" data-base-label="4. Repertorio">4. Repertorio</button>
                     </div>
 
-                    <!-- Controles de Práctica Automática -->
+                    <!-- Controles de Práctica Automática (Play se desbloquea al repasar las 4 etapas) -->
                     <div class="guided-transport-bar">
-                        <button id="studyStartGuidedBtn" type="button" class="btn btn-play btn-sm">▶ Iniciar Práctica Guiada Automática</button>
+                        <button id="studyStartGuidedBtn" type="button" class="btn btn-play btn-sm ${unlocked ? '' : 'is-locked'}" ${unlocked ? '' : 'disabled'} title="Repasa primero las 4 etapas (1–4) para desbloquear el Play automático">
+                            ${unlocked ? '▶ Iniciar Play Automático (4/4 ✓)' : `🔒 Play Automático (Repasa 4 etapas: ${lState.visitedStages.length}/4)`}
+                        </button>
                         <button id="studyStopGuidedBtn" type="button" class="btn btn-secondary btn-sm">■ Detener</button>
-                        <button id="studySkipStageBtn" type="button" class="btn btn-secondary btn-sm">⏭ Siguiente Etapa</button>
                         <button id="studyMuteTriadsBtn" type="button" class="btn btn-secondary btn-sm ${muteTriads ? 'btn-muted' : ''}">${muteTriads ? '🔇 Solo Bajo' : '🎸 Tríadas: On'}</button>
                         <button id="studyMetroBtn" type="button" class="btn btn-secondary btn-sm ${metronomeOn ? 'active-toggle' : ''}">🥁</button>
                         <button id="studyOpenRepBtn" type="button" class="btn btn-primary btn-sm">🎷 Ver Tema Completo</button>
-                        <button id="studyOpenExpBtn" type="button" class="btn btn-secondary btn-sm">🔬 Abrir en Explorador</button>
+                        <button id="studyOpenExpBtn" type="button" class="btn btn-secondary btn-sm">🔬 Explorador</button>
                     </div>
 
                     <!-- Escenario en Vivo (Diagrama + Partitura + Progreso) -->
@@ -878,14 +1014,29 @@
                 highlightSoundedNote(FRETBOARD_ID, { midi, ...posMeta, durationMs: 700 });
             });
             if (previewQueue.length > 0) {
-                renderLiveStep(previewQueue[0], 0, previewQueue.length);
+                const startIdx = Math.min(manualIdx, previewQueue.length - 1);
+                renderLiveStep(previewQueue[startIdx], startIdx, previewQueue.length, previewQueue);
             }
+
+            // Clickable 4-stage stepper: jump straight to Stage 1, 2, 3, or 4 in paused manual study mode!
+            container.querySelectorAll('.guided-stepper-item').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (isRunning) stopGuided();
+                    const targetStage = Number(btn.dataset.stage) || 1;
+                    const firstOfStage = previewQueue.findIndex(s => s.stage === targetStage);
+                    if (firstOfStage >= 0) {
+                        renderLiveStep(previewQueue[firstOfStage], firstOfStage, previewQueue.length, previewQueue);
+                        auditionSingleStep(previewQueue[firstOfStage], firstOfStage);
+                    }
+                });
+            });
 
             // Wire Events
             container.querySelectorAll('.study-lesson-pill').forEach(btn => {
                 btn.addEventListener('click', () => {
                     stopGuided();
                     completionBannerMsg = '';
+                    manualIdx = 0;
                     activeLessonIdx = parseInt(btn.dataset.lessonIdx, 10) || 0;
                     render();
                 });
