@@ -938,6 +938,13 @@
                 const renderGroup = (notesContainer, indices, groupKey) => {
                     notesContainer.innerHTML = '';
                     const inversionNames = ['Fundamental', '1ra inversión', '2da inversión'];
+                    const shortInvNames = ['Fundamental', '1ra inv.', '2da inv.'];
+
+                    // Mobile-friendly segmented switcher for the 3 inversions (no awkward horizontal scroll!)
+                    const invTabs = document.createElement('div');
+                    invTabs.className = 'mobile-inv-tabs';
+                    const cards = [];
+
                     ['0', '1', '2'].forEach((inversionType, idx) => {
                         let title;
                         let invertedIndices;
@@ -958,8 +965,24 @@
                         }
 
                         const card = renderInversionCard(invertedIndices, title, groupKey, currentVoicing);
-                        notesContainer.appendChild(card);
+                        if (idx === 0) card.classList.add('mobile-inv-active');
+                        cards.push(card);
+
+                        const tabBtn = document.createElement('button');
+                        tabBtn.type = 'button';
+                        tabBtn.className = `mobile-inv-btn ${idx === 0 ? 'is-active' : ''}`;
+                        tabBtn.textContent = currentVoicing === 'open'
+                            ? (idx === 0 ? shortInvNames[0] : (idx === 1 ? shortInvNames[2] : shortInvNames[1]))
+                            : shortInvNames[idx];
+                        tabBtn.addEventListener('click', () => {
+                            invTabs.querySelectorAll('.mobile-inv-btn').forEach((b, bIdx) => b.classList.toggle('is-active', bIdx === idx));
+                            cards.forEach((c, cIdx) => c.classList.toggle('mobile-inv-active', cIdx === idx));
+                        });
+                        invTabs.appendChild(tabBtn);
                     });
+
+                    notesContainer.appendChild(invTabs);
+                    cards.forEach(c => notesContainer.appendChild(c));
                 };
 
                 renderGroup(group1NotesDiv, pairing.group1, 'group1');
