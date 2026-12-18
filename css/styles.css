@@ -3051,3 +3051,231 @@ body {
         max-width: 155px;
     }
 }
+
+/* ==================== ULTRA-CLEAN MOBILE LAYOUT (<= 768px) ==================== */
+.mobile-explorer-tabs {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    /* Slim 1-row header */
+    .app-header {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        text-align: left;
+        gap: 0.4rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .header-brand {
+        gap: 0.45rem;
+        flex-wrap: nowrap;
+    }
+
+    .app-title {
+        font-size: 1.05rem;
+    }
+
+    .app-author,
+    #showIntroBtn {
+        display: none;
+    }
+
+    .header-actions {
+        margin-top: 0;
+    }
+
+    /* Single-row 3-column navigation tabs */
+    .view-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.3rem;
+        margin-bottom: 0.55rem;
+    }
+
+    .view-tab-btn {
+        padding: 0.42rem 0.25rem;
+        font-size: 0.72rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Compact Explorer Toolbar */
+    #explorerOnlyControls {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.35rem 0.45rem;
+    }
+
+    #explorerOnlyControls .control-group:first-child {
+        grid-column: 1 / -1;
+    }
+
+    #explorerOnlyControls .control-group {
+        width: 100%;
+        justify-content: space-between;
+        font-size: 0.75rem;
+    }
+
+    #explorerOnlyControls .select-input {
+        min-height: 34px;
+        padding: 0.25rem 0.4rem;
+        font-size: 0.76rem;
+        max-width: 70%;
+    }
+
+    /* Compact Step 1, Step 2, Step 3 cards */
+    .step-card {
+        padding: 0.6rem 0.65rem;
+        margin-bottom: 0.55rem;
+    }
+
+    #majorMode .step-desc,
+    #step2Section .step-desc {
+        display: none;
+    }
+
+    .step-header {
+        margin-bottom: 0.3rem;
+    }
+
+    .step-title {
+        font-size: 0.9rem;
+    }
+
+    .note-display {
+        gap: 0.32rem;
+        margin: 0.3rem 0;
+    }
+
+    .note-circle {
+        width: 2.15rem;
+        height: 2.15rem;
+        font-size: 0.72rem;
+    }
+
+    .step-actions {
+        margin-top: 0.4rem;
+    }
+
+    /* Step 3: single horizontal swipeable strip instead of 6 tall rows! */
+    .combination-buttons {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        justify-content: flex-start;
+        gap: 0.38rem;
+        padding: 0.15rem 0.1rem 0.35rem;
+        margin: 0.25rem 0 0.3rem;
+        scrollbar-width: thin;
+    }
+
+    .combination-button {
+        flex-shrink: 0;
+        padding: 0.36rem 0.7rem;
+        font-size: 0.73rem;
+    }
+
+    /* Mobile Explorer Section Switcher (1 focused panel at a time!) */
+    .mobile-explorer-tabs {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 0.28rem;
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: var(--bg-surface);
+        padding: 0.35rem 0;
+        margin: 0.35rem 0 0.55rem;
+        border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .mobile-subtab {
+        background: var(--bg-control);
+        border: 1.5px solid var(--border-strong);
+        color: var(--text-primary);
+        border-radius: 999px;
+        padding: 0.38rem 0.2rem;
+        font-size: 0.7rem;
+        font-weight: 800;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .mobile-subtab.is-active {
+        background: #0284c7;
+        border-color: #38bdf8;
+        color: #ffffff;
+    }
+
+    #explorerView[data-mobile-panel="group1"] #group2,
+    #explorerView[data-mobile-panel="group1"] #group3,
+    #explorerView[data-mobile-panel="group1"] #fretboardSection {
+        display: none !important;
+    }
+
+    #explorerView[data-mobile-panel="group2"] #group1,
+    #explorerView[data-mobile-panel="group2"] #group3,
+    #explorerView[data-mobile-panel="group2"] #fretboardSection {
+        display: none !important;
+    }
+
+    #explorerView[data-mobile-panel="group3"] #group1,
+    #explorerView[data-mobile-panel="group3"] #group2,
+    #explorerView[data-mobile-panel="group3"] #fretboardSection {
+        display: none !important;
+    }
+
+    #explorerView[data-mobile-panel="fretboard"] #pairingDisplay {
+        display: none !important;
+    }
+
+    /* Horizontal swipeable inversions inside Grupo 1 & Grupo 2 */
+    .inversions-list {
+        flex-direction: row;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scroll-snap-type: x mandatory;
+        gap: 0.6rem;
+        padding-bottom: 0.35rem;
+    }
+
+    .triad-inversion-group {
+        flex: 0 0 92%;
+        min-width: 92%;
+        scroll-snap-align: center;
+        padding: 0.65rem;
+        gap: 0.45rem;
+    }
+
+    /* Side-by-side Diagram + Staff on mobile (cuts card height in HALF!) */
+    .chord-visuals-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 0.45rem !important;
+    }
+
+    .chord-visuals-row.single-visual {
+        grid-template-columns: 1fr !important;
+    }
+
+    .chord-visuals-row .chord-diagram-svg,
+    .chord-visuals-row .notation-svg {
+        max-width: 155px !important;
+    }
+
+    .note-group {
+        padding: 0.65rem;
+    }
+
+    .note-group-header {
+        margin-bottom: 0.5rem;
+        padding-bottom: 0.35rem;
+    }
+
+    .fretboard-section {
+        margin-top: 0.4rem;
+        padding-top: 0.6rem;
+    }
+}

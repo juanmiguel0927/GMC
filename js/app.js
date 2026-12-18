@@ -70,6 +70,7 @@
         const explorerOnlyControls = document.getElementById('explorerOnlyControls');
         const moreToolsBtn = document.getElementById('moreToolsBtn');
         const secondaryToolsRow = document.getElementById('secondaryToolsRow');
+        const mobileExplorerTabs = document.getElementById('mobileExplorerTabs');
 
         const modeSelect = document.getElementById('modeSelect');
         const scaleTypeGroup = document.getElementById('scaleTypeGroup');
@@ -269,8 +270,26 @@
                 const open = secondaryToolsRow.classList.toggle('is-expanded');
                 moreToolsBtn.setAttribute('aria-expanded', String(open));
                 moreToolsBtn.classList.toggle('active-toggle', open);
-                moreToolsBtn.textContent = open ? '⚙️ Ocultar ajustes' : '⚙️ Más ajustes';
+                moreToolsBtn.textContent = open ? '⚙️ Ocultar' : '⚙️ Ajustes';
             });
+        }
+
+        // Mobile Explorer focused section switcher (G1 / G2 / Generador / Mástil)
+        const applyMobileExplorerPanel = (panelName) => {
+            if (!explorerView) return;
+            explorerView.setAttribute('data-mobile-panel', panelName);
+            if (mobileExplorerTabs) {
+                mobileExplorerTabs.querySelectorAll('.mobile-subtab').forEach(btn => {
+                    btn.classList.toggle('is-active', btn.dataset.mobilePanel === panelName);
+                });
+            }
+        };
+
+        if (mobileExplorerTabs) {
+            mobileExplorerTabs.querySelectorAll('.mobile-subtab').forEach(btn => {
+                btn.addEventListener('click', () => applyMobileExplorerPanel(btn.dataset.mobilePanel));
+            });
+            applyMobileExplorerPanel('group1');
         }
 
         // ==================== FINGERING TOGGLE ====================
