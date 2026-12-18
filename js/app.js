@@ -986,10 +986,10 @@
                 };
 
                 renderGroup(group1NotesDiv, pairing.group1, 'group1');
-                group1Display.querySelector('.group-title-text').textContent = `Grupo 1: ${pairing.family1}`;
+                group1Display.querySelector('.group-title-text').textContent = `Acorde A (G1): ${pairing.family1} · 3 inversiones`;
 
                 renderGroup(group2NotesDiv, pairing.group2, 'group2');
-                group2Display.querySelector('.group-title-text').textContent = `Grupo 2: ${pairing.family2}`;
+                group2Display.querySelector('.group-title-text').textContent = `Acorde B (G2): ${pairing.family2} · 3 inversiones`;
 
                 generateGroup3();
             }

@@ -522,13 +522,13 @@
 
             const steps = [];
 
-            // Stage 1: Grupo 1 — EXACT same G1 voicings used in the repertoire (across all chords/tones)
+            // Stage 1: Acorde A (G1) — 1st chord of the GMC complementary pair for each chord in the tune
             uniqueSolved.forEach(sb => {
                 const notesStr = sb.g1.voicing.notes.map(n => sb.getSpelling(n.note)).join('–');
                 steps.push({
                     stage: 1,
-                    stageLabel: 'Etapa 1/4 · Grupo 1 (del Repertorio)',
-                    coachText: `Domina G1 de ${sb.bar.symbol}: ${sb.pairing.family1} · ${sb.g1.invLabel} (${notesStr})`,
+                    stageLabel: 'Etapa 1/4 · Acorde A (G1) de cada compás',
+                    coachText: `Par GMC de ${sb.bar.symbol} — 1er acorde (G1: ${sb.pairing.family1}, ${sb.g1.invLabel}: ${notesStr})`,
                     chipLabel: `${sb.bar.symbol} · G1`,
                     chordSymbol: sb.bar.symbol,
                     groupKey: 'group1',
@@ -542,13 +542,13 @@
                 });
             });
 
-            // Stage 2: Grupo 2 — EXACT same G2 voicings used in the repertoire (across all chords/tones)
+            // Stage 2: Acorde B (G2) — 2nd chord of the GMC complementary pair for each chord in the tune
             uniqueSolved.forEach(sb => {
                 const notesStr = sb.g2.voicing.notes.map(n => sb.getSpelling(n.note)).join('–');
                 steps.push({
                     stage: 2,
-                    stageLabel: 'Etapa 2/4 · Grupo 2 (del Repertorio)',
-                    coachText: `Domina G2 de ${sb.bar.symbol}: ${sb.pairing.family2} · ${sb.g2.invLabel} (${notesStr})`,
+                    stageLabel: 'Etapa 2/4 · Acorde B (G2) de cada compás',
+                    coachText: `Par GMC de ${sb.bar.symbol} — 2do acorde (G2: ${sb.pairing.family2}, ${sb.g2.invLabel}: ${notesStr})`,
                     chipLabel: `${sb.bar.symbol} · G2`,
                     chordSymbol: sb.bar.symbol,
                     groupKey: 'group2',
@@ -1017,9 +1017,9 @@
 
                     <!-- Stepper interactivo de las 4 Etapas (clic para repasar pausadamente) -->
                     <div class="guided-stepper" role="tablist" aria-label="Etapas de la lección">
-                        <button type="button" class="guided-stepper-item is-active" data-stage="1" data-base-label="1. Grupo 1">1. Grupo 1</button>
-                        <button type="button" class="guided-stepper-item" data-stage="2" data-base-label="2. Grupo 2">2. Grupo 2</button>
-                        <button type="button" class="guided-stepper-item" data-stage="3" data-base-label="3. Enlace G1↔G2">3. Enlace G1↔G2</button>
+                        <button type="button" class="guided-stepper-item is-active" data-stage="1" data-base-label="1. Acorde A (G1)">1. Acorde A (G1)</button>
+                        <button type="button" class="guided-stepper-item" data-stage="2" data-base-label="2. Acorde B (G2)">2. Acorde B (G2)</button>
+                        <button type="button" class="guided-stepper-item" data-stage="3" data-base-label="3. Par (G1+G2)">3. Par (G1+G2)</button>
                         <button type="button" class="guided-stepper-item" data-stage="4" data-base-label="4. Repertorio">4. Repertorio</button>
                     </div>
 
