@@ -435,153 +435,206 @@
             return applyInversion(indices, String(invIdx), 'closed').map(i => compressed[i]);
         };
 
-        const pickBestVoicingNear = (orderedNotes, voicingMode, zoneRange, prevMidis) => {
-            const vList = findGuitarVoicings(orderedNotes, voicingMode, { zone: zoneRange });
-            if (!vList || vList.length === 0) return null;
-            if (!prevMidis) return vList[0];
-            let best = vList[0];
-            let bestDist = Infinity;
-            vList.forEach(v => {
-                if (!v.midis || v.midis.length !== 3) return;
-                const d = Math.abs(v.midis[0] - prevMidis[0]) + Math.abs(v.midis[1] - prevMidis[1]) + Math.abs(v.midis[2] - prevMidis[2]);
-                if (d < bestDist) {
-                    bestDist = d;
-                    best = v;
-                }
+        const pickBestVoicingAcrossInversions = (compressed, indices, voicingMode, zoneRange, prevMidis) => {
+            let best = null;
+            let bestScore = Infinity;
+            let bestInvIdx = 0;
+
+            [0, 1, 2].forEach(invIdx => {
+                const ord = getInversionNotes(compressed, indices, invIdx, voicingMode);
+                const vList = findGuitarVoicings(ord, voicingMode, { zone: zoneRange });
+                (vList || []).slice(0, 4).forEach(v => {
+                    if (!v || !v.midis || v.midis.length !== 3) return;
+                    let score = (v.score || 0) * 0.08;
+                    if (prevMidis) {
+                        for (let i = 0; i < 3; i++) {
+                            const d = Math.abs(v.midis[i] - prevMidis[i]);
+                            score += d === 0 ? 0.5 : (d <= 2 ? d * 1.2 : 9 + d * 3);
+                        }
+                    }
+                    if (score < bestScore) {
+                        bestScore = score;
+                        best = v;
+                        bestInvIdx = invIdx;
+                    }
+                });
             });
-            return best;
+
+            if (!best) return null;
+            return { voicing: best, invIdx: bestInvIdx, invLabel: INVERSION_NAMES[bestInvIdx] };
         };
 
         /**
-         * Builds the full 4-stage automated guided sequence for the active lesson:
-         * Stage 1: Grupo 1 (3 inversions)
-         * Stage 2: Grupo 2 (3 inversions)
-         * Stage 3: Enlace G1 <-> G2 (4 smooth steps)
-         * Stage 4: Repertorio Real (4 bars × G1 & G2 = 8 linked steps)
+         * Builds a 100% cohesive 4-stage guided practice queue where Stages 1, 2, and 3
+         * practice the EXACT same voicings (across all tones/chords of the tune) that are
+         * then applied in Stage 4 (Repertorio Real) — zero new shapes or surprises!
          */
         const buildGuidedQueue = (lesson, assign) => {
-            const steps = [];
             const pIdx = lesson.comboMode === 'mix' ? 0 : Math.max(0, Math.min(9, parseInt(lesson.comboMode, 10) || 0));
-            const pairing = (assign.voicing === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS)[pIdx];
             const zoneRange = parseZone(assign.zone);
-            const fullScale = generateScale(assign.rootKey, assign.scaleType);
-            const compressed = fullScale.slice(1);
-            const { spellings } = getDefaultSpellingsForScale(assign.rootKey, assign.scaleType);
-            const getSpelling = (n) => spellings[findCanonicalNote(n)] || n;
-            const rootBass = 40 + ((GMC.theory.getPitchClass(assign.rootKey) - 4 + 12) % 12);
-
-            // Stage 1: Grupo 1 — 3 inversions
-            [0, 1, 2].forEach(invIdx => {
-                const ord = getInversionNotes(compressed, pairing.group1, invIdx, assign.voicing);
-                const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, null);
-                if (v) {
-                    steps.push({
-                        stage: 1,
-                        stageLabel: 'Etapa 1/4 · Grupo 1 (Inversiones)',
-                        coachText: `Toca ${pairing.family1} en ${INVERSION_NAMES[invIdx]} (${ord.map(getSpelling).join('–')})`,
-                        chordSymbol: `${assign.keyLabel} ${assign.scaleLabel}`,
-                        groupKey: 'group1',
-                        bassMidi: rootBass,
-                        voicing: v,
-                        getSpelling,
-                        root: assign.rootKey,
-                        scaleType: assign.scaleType,
-                        beats: 4,
-                        comboText: lesson.comboName
-                    });
-                }
-            });
-
-            // Stage 2: Grupo 2 — 3 inversions
-            [0, 1, 2].forEach(invIdx => {
-                const ord = getInversionNotes(compressed, pairing.group2, invIdx, assign.voicing);
-                const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, null);
-                if (v) {
-                    steps.push({
-                        stage: 2,
-                        stageLabel: 'Etapa 2/4 · Grupo 2 (Inversiones)',
-                        coachText: `Ahora domina ${pairing.family2} en ${INVERSION_NAMES[invIdx]} (${ord.map(getSpelling).join('–')})`,
-                        chordSymbol: `${assign.keyLabel} ${assign.scaleLabel}`,
-                        groupKey: 'group2',
-                        bassMidi: rootBass,
-                        voicing: v,
-                        getSpelling,
-                        root: assign.rootKey,
-                        scaleType: assign.scaleType,
-                        beats: 4,
-                        comboText: lesson.comboName
-                    });
-                }
-            });
-
-            // Stage 3: Enlace G1 <-> G2 (4 smooth alternations)
-            let prevMidis = null;
-            for (let i = 0; i < 4; i++) {
-                const isG1 = i % 2 === 0;
-                const indices = isG1 ? pairing.group1 : pairing.group2;
-                const fam = isG1 ? pairing.family1 : pairing.family2;
-                const ord = getInversionNotes(compressed, indices, i < 2 ? 0 : 1, assign.voicing);
-                const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, prevMidis);
-                if (v) {
-                    prevMidis = v.midis;
-                    steps.push({
-                        stage: 3,
-                        stageLabel: 'Etapa 3/4 · Enlace Suave G1 ↔ G2',
-                        coachText: `Enlaza ${isG1 ? 'Grupo 1' : 'Grupo 2'} (${fam}) manteniendo la mano en trastes ${assign.zone}`,
-                        chordSymbol: `${assign.keyLabel} ${assign.scaleLabel}`,
-                        groupKey: isG1 ? 'group1' : 'group2',
-                        bassMidi: rootBass,
-                        voicing: v,
-                        getSpelling,
-                        root: assign.rootKey,
-                        scaleType: assign.scaleType,
-                        beats: 2,
-                        comboText: lesson.comboName
-                    });
-                }
-            }
-
-            // Stage 4: Real Repertoire Section (first 4 bars of the target Jazz standard!)
             const styles = (GMC.jazzData && GMC.jazzData.JAZZ_STYLES) || [];
             const stObj = styles.find(s => s.id === lesson.repertoire.styleId) || styles[0];
             const tuneObj = stObj && (stObj.tunes.find(t => t.id === lesson.repertoire.tuneId) || stObj.tunes[0]);
-            if (tuneObj && Array.isArray(tuneObj.bars)) {
-                let repPrevMidis = null;
-                tuneObj.bars.slice(0, 4).forEach((bar, bIdx) => {
-                    const bScale = generateScale(bar.root, bar.scaleType);
-                    const bComp = bScale.slice(1);
-                    const { spellings: bSpell } = getDefaultSpellingsForScale(bar.root, bar.scaleType);
-                    const bGetSpell = (n) => bSpell[findCanonicalNote(n)] || n;
-                    const barPairIdx = lesson.comboMode === 'mix' ? (bIdx % 4) : pIdx;
-                    const barPairing = (assign.voicing === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS)[barPairIdx];
+            const targetBars = (tuneObj && Array.isArray(tuneObj.bars)) ? tuneObj.bars.slice(0, 4) : [];
 
-                    [1, 2].forEach(gNum => {
-                        const indices = gNum === 1 ? barPairing.group1 : barPairing.group2;
-                        const fam = gNum === 1 ? barPairing.family1 : barPairing.family2;
-                        const ord = getInversionNotes(bComp, indices, 0, assign.voicing);
-                        const v = pickBestVoicingNear(ord, assign.voicing, zoneRange, repPrevMidis);
-                        if (v) {
-                            repPrevMidis = v.midis;
-                            steps.push({
-                                stage: 4,
-                                stageLabel: `Etapa 4/4 · Repertorio: ${tuneObj.title}`,
-                                coachText: `Compás ${bIdx + 1}: ${bar.symbol} — aplica G${gNum} (${fam}) enlazado`,
-                                chordSymbol: `C.${bIdx + 1}: ${bar.symbol}`,
-                                groupKey: gNum === 1 ? 'group1' : 'group2',
-                                bassMidi: bar.bassMidi,
-                                voicing: v,
-                                getSpelling: bGetSpell,
-                                root: bar.root,
-                                scaleType: bar.scaleType,
-                                beats: 2,
-                                barIdx: bIdx,
-                                tuneBars: tuneObj.bars.slice(0, 4),
-                                comboText: `#${barPairIdx + 1} ${barPairing.family1} / ${barPairing.family2}`
-                            });
-                        }
-                    });
+            // 1) Solve the EXACT linked G1 & G2 voicings for the 4 repertoire bars FIRST
+            const solvedBars = [];
+            let prevMidis = null;
+
+            targetBars.forEach((bar, bIdx) => {
+                const bScale = generateScale(bar.root, bar.scaleType);
+                const bComp = bScale.slice(1);
+                const { spellings: bSpell } = getDefaultSpellingsForScale(bar.root, bar.scaleType);
+                const bGetSpell = (n) => bSpell[findCanonicalNote(n)] || n;
+                const barPairIdx = lesson.comboMode === 'mix' ? (bIdx % 4) : pIdx;
+                const barPairing = (assign.voicing === 'open' ? OPEN_GMC_PAIRINGS : CLOSED_GMC_PAIRINGS)[barPairIdx];
+
+                const g1Res = pickBestVoicingAcrossInversions(bComp, barPairing.group1, assign.voicing, zoneRange, prevMidis);
+                if (!g1Res) return;
+                prevMidis = g1Res.voicing.midis;
+
+                const g2Res = pickBestVoicingAcrossInversions(bComp, barPairing.group2, assign.voicing, zoneRange, prevMidis);
+                if (!g2Res) return;
+                prevMidis = g2Res.voicing.midis;
+
+                solvedBars.push({
+                    bar,
+                    bIdx,
+                    getSpelling: bGetSpell,
+                    barPairIdx,
+                    pairing: barPairing,
+                    comboText: `#${barPairIdx + 1} ${barPairing.family1} / ${barPairing.family2}`,
+                    g1: g1Res,
+                    g2: g2Res
                 });
-            }
+            });
+
+            // 2) Deduplicate identical (symbol + G1 key + G2 key) bars for Stages 1, 2, 3
+            const uniqueSolved = [];
+            const seenSig = new Set();
+            solvedBars.forEach(sb => {
+                const sig = `${sb.bar.symbol}|${sb.g1.voicing.key}|${sb.g2.voicing.key}`;
+                if (!seenSig.has(sig)) {
+                    seenSig.add(sig);
+                    uniqueSolved.push(sb);
+                }
+            });
+
+            const steps = [];
+
+            // Stage 1: Grupo 1 — EXACT same G1 voicings used in the repertoire (across all chords/tones)
+            uniqueSolved.forEach(sb => {
+                const notesStr = sb.g1.voicing.notes.map(n => sb.getSpelling(n.note)).join('–');
+                steps.push({
+                    stage: 1,
+                    stageLabel: 'Etapa 1/4 · Grupo 1 (del Repertorio)',
+                    coachText: `Domina G1 de ${sb.bar.symbol}: ${sb.pairing.family1} · ${sb.g1.invLabel} (${notesStr})`,
+                    chipLabel: `${sb.bar.symbol} · G1`,
+                    chordSymbol: sb.bar.symbol,
+                    groupKey: 'group1',
+                    bassMidi: sb.bar.bassMidi,
+                    voicing: sb.g1.voicing,
+                    getSpelling: sb.getSpelling,
+                    root: sb.bar.root,
+                    scaleType: sb.bar.scaleType,
+                    beats: 4,
+                    comboText: sb.comboText
+                });
+            });
+
+            // Stage 2: Grupo 2 — EXACT same G2 voicings used in the repertoire (across all chords/tones)
+            uniqueSolved.forEach(sb => {
+                const notesStr = sb.g2.voicing.notes.map(n => sb.getSpelling(n.note)).join('–');
+                steps.push({
+                    stage: 2,
+                    stageLabel: 'Etapa 2/4 · Grupo 2 (del Repertorio)',
+                    coachText: `Domina G2 de ${sb.bar.symbol}: ${sb.pairing.family2} · ${sb.g2.invLabel} (${notesStr})`,
+                    chipLabel: `${sb.bar.symbol} · G2`,
+                    chordSymbol: sb.bar.symbol,
+                    groupKey: 'group2',
+                    bassMidi: sb.bar.bassMidi,
+                    voicing: sb.g2.voicing,
+                    getSpelling: sb.getSpelling,
+                    root: sb.bar.root,
+                    scaleType: sb.bar.scaleType,
+                    beats: 4,
+                    comboText: sb.comboText
+                });
+            });
+
+            // Stage 3: Enlace G1 ↔ G2 — linking the EXACT same G1 -> G2 voicings on each chord of the tune
+            uniqueSolved.forEach(sb => {
+                const g1Notes = sb.g1.voicing.notes.map(n => sb.getSpelling(n.note)).join('–');
+                const g2Notes = sb.g2.voicing.notes.map(n => sb.getSpelling(n.note)).join('–');
+                steps.push({
+                    stage: 3,
+                    stageLabel: 'Etapa 3/4 · Enlace G1 → G2 por Acorde',
+                    coachText: `Enlaza ${sb.bar.symbol}: G1 (${g1Notes}) hacia G2 en la misma zona`,
+                    chipLabel: `${sb.bar.symbol} · G1`,
+                    chordSymbol: sb.bar.symbol,
+                    groupKey: 'group1',
+                    bassMidi: sb.bar.bassMidi,
+                    voicing: sb.g1.voicing,
+                    getSpelling: sb.getSpelling,
+                    root: sb.bar.root,
+                    scaleType: sb.bar.scaleType,
+                    beats: 2,
+                    comboText: sb.comboText
+                });
+                steps.push({
+                    stage: 3,
+                    stageLabel: 'Etapa 3/4 · Enlace G1 → G2 por Acorde',
+                    coachText: `Resuelve ${sb.bar.symbol} en G2 (${g2Notes}) preparando el siguiente acorde`,
+                    chipLabel: `${sb.bar.symbol} · G2`,
+                    chordSymbol: sb.bar.symbol,
+                    groupKey: 'group2',
+                    bassMidi: sb.bar.bassMidi,
+                    voicing: sb.g2.voicing,
+                    getSpelling: sb.getSpelling,
+                    root: sb.bar.root,
+                    scaleType: sb.bar.scaleType,
+                    beats: 2,
+                    comboText: sb.comboText
+                });
+            });
+
+            // Stage 4: Aplicación Completa en el Repertorio (Compases 1–4 con los MISMOS voicings!)
+            solvedBars.forEach(sb => {
+                steps.push({
+                    stage: 4,
+                    stageLabel: `Etapa 4/4 · Repertorio: ${tuneObj ? tuneObj.title : lesson.repertoire.section}`,
+                    coachText: `Compás ${sb.bIdx + 1}: ${sb.bar.symbol} — toca tu G1 (${sb.pairing.family1}) ya practicado`,
+                    chipLabel: `C.${sb.bIdx + 1} ${sb.bar.symbol} G1`,
+                    chordSymbol: `C.${sb.bIdx + 1}: ${sb.bar.symbol}`,
+                    groupKey: 'group1',
+                    bassMidi: sb.bar.bassMidi,
+                    voicing: sb.g1.voicing,
+                    getSpelling: sb.getSpelling,
+                    root: sb.bar.root,
+                    scaleType: sb.bar.scaleType,
+                    beats: 2,
+                    barIdx: sb.bIdx,
+                    tuneBars: targetBars,
+                    comboText: sb.comboText
+                });
+                steps.push({
+                    stage: 4,
+                    stageLabel: `Etapa 4/4 · Repertorio: ${tuneObj ? tuneObj.title : lesson.repertoire.section}`,
+                    coachText: `Compás ${sb.bIdx + 1}: ${sb.bar.symbol} — enlaza con tu G2 (${sb.pairing.family2}) ya practicado`,
+                    chipLabel: `C.${sb.bIdx + 1} ${sb.bar.symbol} G2`,
+                    chordSymbol: `C.${sb.bIdx + 1}: ${sb.bar.symbol}`,
+                    groupKey: 'group2',
+                    bassMidi: sb.bar.bassMidi,
+                    voicing: sb.g2.voicing,
+                    getSpelling: sb.getSpelling,
+                    root: sb.bar.root,
+                    scaleType: sb.bar.scaleType,
+                    beats: 2,
+                    barIdx: sb.bIdx,
+                    tuneBars: targetBars,
+                    comboText: sb.comboText
+                });
+            });
 
             return steps;
         };
@@ -662,11 +715,7 @@
             const stageItems = (allSteps || []).map((s, idx) => ({ s, idx })).filter(x => x.s.stage === step.stage);
             const posInStage = Math.max(0, stageItems.findIndex(x => x.idx === stepIndex));
 
-            const getItemChipLabel = (s, i) => {
-                if (s.stage === 1 || s.stage === 2) return INVERSION_NAMES[i] || `Pos ${i + 1}`;
-                if (s.stage === 3) return `${i + 1}. ${s.groupKey === 'group1' ? 'G1' : 'G2'}`;
-                return `${s.chordSymbol} · ${s.groupKey === 'group1' ? 'G1' : 'G2'}`;
-            };
+            const getItemChipLabel = (s, i) => s.chipLabel || `${i + 1}. ${s.chordSymbol}`;
 
             stageEl.innerHTML = `
                 <div class="guided-live-banner">
@@ -894,6 +943,7 @@
             const previewQueue = buildGuidedQueue(activeLesson, assign);
             queue = previewQueue;
             const unlocked = isPlayUnlocked(activeLesson.id);
+            const lessonChordsList = [...new Set(previewQueue.filter(s => s.stage === 1).map(s => s.chordSymbol))].join(' → ');
 
             container.innerHTML = `
                 <!-- Gamificación y Seguimiento -->
@@ -957,11 +1007,11 @@
 
                     <div class="study-assignment-box">
                         <div class="study-assign-pills">
-                            <span class="g3-pill">Tonalidad: <strong>${assign.keyLabel}</strong></span>
-                            <span class="g3-pill">Escala: <strong>${assign.scaleLabel}</strong></span>
+                            <span class="g3-pill">Tema: <strong>${activeLesson.repertoire.section}</strong></span>
+                            <span class="g3-pill">Acordes (mismas tríadas en 1–4): <strong>${lessonChordsList}</strong></span>
                             <span class="g3-pill">Voicing: <strong>${assign.voicingLabel}</strong></span>
                             <span class="g3-pill">Ejecución: <strong>${assign.exec.label}</strong></span>
-                            <span class="g3-pill">Repertorio: <strong>${activeLesson.repertoire.section}</strong></span>
+                            <span class="g3-pill">Zona: <strong>Trastes ${assign.zone}</strong></span>
                         </div>
                     </div>
 
